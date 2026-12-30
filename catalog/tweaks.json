@@ -1,0 +1,28 @@
+[
+    {
+    "id": "dark_theme",
+    "title": "Тёмная тема приложений",
+    "category": "visual",
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+    "name": "AppsUseLightTheme",
+    "value_type": "DWORD",
+    "value": 0
+    },
+    {
+    "id": "show_extensions",
+    "title": "Показывать расширения файлов",
+    "category": "explorer",
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "HideFileExt",
+    "value_type": "DWORD",
+    "value": 0
+    }
+]
