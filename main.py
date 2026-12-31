@@ -7,7 +7,6 @@ from pathlib import Path
 from core import backup, wallpaper
 from core.runner import Runner
 
-
 PROJECT_DIR = Path(__file__).resolve().parent
 UI_PAGES = {
     "welcome",
@@ -154,10 +153,13 @@ class SettingsApi:
 
             try:
                 snapshot = backup.load_snapshot(plan_id)
-                snapshot["entries"].insert(0, {
-                    "type": "wallpaper",
-                    "old_path": previous_wallpaper,
-                })
+                snapshot["entries"].insert(
+                    0,
+                    {
+                        "type": "wallpaper",
+                        "old_path": previous_wallpaper,
+                    },
+                )
                 backup.save_snapshot(plan_id, snapshot["entries"])
             except (OSError, ValueError) as backup_error:
                 rollback_errors = []
