@@ -20,6 +20,7 @@ class SettingsApi:
         self.runner = runner
         self.titles = {
             "dark_theme": "Тема",
+            "light_theme": "Тема",
             "show_extensions": "Расширения файлов",
         }
 
@@ -29,6 +30,15 @@ class SettingsApi:
         plan_id = self.runner.apply_plan([tweak_id])
         return f"{self.titles[tweak_id]} применена. Резервная копия: {plan_id}"
 
+    def apply_settings(self, tweak_ids):
+        if not isinstance(tweak_ids, list) or not tweak_ids:
+            raise ValueError("Выберите хотя бы одну настройку")
+        unknown = [tweak_id for tweak_id in tweak_ids if tweak_id not in self.titles]
+        if unknown:
+            raise ValueError("Неизвестная настройка: " + ", ".join(unknown))
+        plan_id = self.runner.apply_plan(tweak_ids)
+        return f"Настройки применены. Резервная копия: {plan_id}"
+
 
 def open_window(runner):
     import webview
@@ -37,10 +47,10 @@ def open_window(runner):
         "Configer",
         url=(PROJECT_DIR / "ui" / "index.html").as_uri(),
         js_api=SettingsApi(runner),
-        width=380,
-        height=300,
-        min_size=(340, 260),
-        resizable=False,
+        width=760,
+        height=600,
+        min_size=(600, 480),
+        resizable=True,
     )
     webview.start()
 

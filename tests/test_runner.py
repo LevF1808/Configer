@@ -31,6 +31,16 @@ class RunnerDependencyTests(unittest.TestCase):
             ["dark_system_theme", "dark_theme"],
         )
 
+    def test_light_theme_selects_both_app_and_system_preferences(self):
+        catalog_path = Path(__file__).parents[1] / "catalog" / "tweaks.json"
+        tweaks = json.loads(catalog_path.read_text(encoding="utf-8"))
+        runner = Runner({tweak["id"]: tweak for tweak in tweaks})
+
+        self.assertEqual(
+            runner.resolve_plan(["light_theme"]),
+            ["light_system_theme", "light_theme"],
+        )
+
     def test_graph_and_plan_include_dependencies_before_dependents(self):
         runner = Runner({
             "base": make_tweak("base", group="system"),

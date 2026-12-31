@@ -7,11 +7,70 @@
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <main class="window">
-      <h1>Настройки Windows</h1>
-      <button type="button" data-tweak="dark_theme" disabled>Тема</button>
-      <button type="button" data-tweak="show_extensions" disabled>Расширения файлов</button>
-      <p id="status" role="status" aria-live="polite">Подключение...</p>
+    <main class="window" data-theme="light">
+      <header class="topbar">
+        <span class="brand">Configer</span>
+        <button class="appearance-toggle" id="appearance-toggle" type="button" aria-label="Переключить оформление">◐</button>
+      </header>
+      <div class="progress" aria-label="Шаг мастера">
+        <span class="progress-fill" id="progress-fill"></span>
+      </div>
+      <section class="page active" data-page="welcome">
+        <p class="eyebrow">МАСТЕР НАСТРОЙКИ</p>
+        <h1>Добро пожаловать в Configer</h1>
+        <p class="description">Настройте Windows под себя — это займёт всего пару шагов.</p>
+        <button class="primary welcome-button" data-next="theme" type="button">Начать настройку</button>
+      </section>
+      <section class="page" data-page="theme" hidden>
+        <p class="eyebrow">ШАГ 1 ИЗ 2</p>
+        <h1>Выберите тему</h1>
+        <p class="description">Какое оформление Windows вам больше нравится?</p>
+        <div class="choice-grid">
+          <label class="choice-card">
+            <input type="radio" name="theme" value="dark_theme">
+            <span class="theme-preview dark-preview"><span></span><span></span><span></span></span>
+            <strong>Тёмная</strong>
+            <small>Комфортна при слабом освещении</small>
+          </label>
+          <label class="choice-card">
+            <input type="radio" name="theme" value="light_theme">
+            <span class="theme-preview light-preview"><span></span><span></span><span></span></span>
+            <strong>Светлая</strong>
+            <small>Чистое и яркое оформление</small>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="secondary" data-back="welcome" type="button">Назад</button>
+          <button class="primary" data-next="explorer" type="button">Далее</button>
+        </div>
+      </section>
+      <section class="page" data-page="explorer" hidden>
+        <p class="eyebrow">ШАГ 2 ИЗ 2</p>
+        <h1>Настройка проводника</h1>
+        <p class="description">Выберите, показывать ли расширения файлов, например <code>.txt</code> или <code>.jpg</code>.</p>
+        <label class="check-card">
+          <input id="show-extensions" type="checkbox" checked>
+          <span>
+            <strong>Показывать расширения файлов</strong>
+            <small>Так проще определить тип файла и отличить похожие файлы.</small>
+          </span>
+        </label>
+        <div class="actions">
+          <button class="secondary" data-back="theme" type="button">Назад</button>
+          <button class="primary" data-next="summary" type="button">К результату</button>
+        </div>
+      </section>
+      <section class="page" data-page="summary" hidden>
+        <p class="eyebrow">ПОСЛЕДНИЙ ШАГ</p>
+        <h1 id="summary-title">Проверьте настройки</h1>
+        <p class="description" id="summary-description">Настройки можно изменить здесь или вернуться к предыдущим шагам.</p>
+        <ul class="settings-list" id="settings-list"></ul>
+        <div class="actions">
+          <button class="secondary" data-back="explorer" type="button">Назад</button>
+          <button class="primary" id="apply-button" type="button">Применить настройки</button>
+        </div>
+      </section>
+      <p id="status" role="status" aria-live="polite"></p>
     </main>
     <script src="app.js"></script>
   </body>

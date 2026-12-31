@@ -40,6 +40,46 @@
     }
     },
     {
+    "id": "light_theme",
+    "title": "Светлая тема приложений",
+    "category": "visual",
+    "group": "appearance",
+    "requires": ["light_system_theme"],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+    "name": "AppsUseLightTheme",
+    "value_type": "DWORD",
+    "value": 1,
+    "refresh": {
+      "setting": "ImmersiveColorSet",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "light_system_theme",
+    "title": "Светлая тема Windows",
+    "category": "visual",
+    "group": "appearance",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+    "name": "SystemUsesLightTheme",
+    "value_type": "DWORD",
+    "value": 1,
+    "refresh": {
+      "setting": "ImmersiveColorSet",
+      "restart_explorer": false
+    }
+    },
+    {
     "id": "show_extensions",
     "title": "Показывать расширения файлов",
     "category": "explorer",
