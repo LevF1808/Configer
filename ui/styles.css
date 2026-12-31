@@ -101,10 +101,69 @@ h1 {
   font-weight: 650;
 }
 
+h2 {
+  margin: 28px 0 8px;
+  font-size: 19px;
+}
+
 .description {
   margin: 12px 0 26px;
   color: var(--muted);
   line-height: 1.55;
+}
+
+.compact-description {
+  margin: 0 0 14px;
+}
+
+.range-control {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.range-control span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.range-control output {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.range-control input {
+  width: 100%;
+  accent-color: #5268e8;
+}
+
+.setting-range {
+  width: min(100%, 440px);
+  margin: 22px 0;
+}
+
+.setting-editor select {
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.cursor-picker {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cursor-picker button {
+  min-height: 36px;
+  padding: 0 10px;
 }
 
 .welcome-button {
@@ -288,9 +347,9 @@ button:disabled {
   font-weight: 600;
 }
 
-.chat-field textarea {
+.chat-field textarea,
+.chat-field select {
   width: 100%;
-  resize: vertical;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -300,15 +359,25 @@ button:disabled {
   font-weight: 400;
 }
 
+.chat-field textarea {
+  resize: vertical;
+}
+
 code {
   color: var(--text);
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   margin-top: 28px;
+}
+
+.skip-button {
+  padding-right: 14px;
+  padding-left: 14px;
 }
 
 .restart-button {
@@ -337,16 +406,6 @@ code {
   gap: 16px;
 }
 
-.setting-editor select {
-  min-width: 150px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
 .setting-editor > div:first-child {
   display: grid;
   gap: 4px;
@@ -367,6 +426,15 @@ code {
   color: var(--text);
   font: inherit;
   cursor: pointer;
+}
+
+.editor-actions input[type="range"] {
+  width: 140px;
+  accent-color: #5268e8;
+}
+
+.editor-actions select {
+  max-width: 190px;
 }
 
 .setting-editor input[type="checkbox"] {
@@ -408,5 +476,13 @@ code {
 
   .setting-editor {
     align-items: flex-start;
+  }
+
+  .actions {
+    justify-content: center;
+  }
+
+  .actions > button {
+    flex: 1 1 130px;
   }
 }

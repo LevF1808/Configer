@@ -154,5 +154,153 @@
       "setting": "ShellState",
       "restart_explorer": false
     }
+    },
+    {
+    "id": "text_scale",
+    "title": "Размер текста Windows",
+    "category": "visual",
+    "group": "accessibility",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Accessibility",
+    "name": "TextScaleFactor",
+    "value_type": "DWORD",
+    "value": 100,
+    "customizable": {
+      "value_type": "DWORD",
+      "min": 100,
+      "max": 225,
+      "step": 5
+    },
+    "refresh": {
+      "setting": "Accessibility",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "cursor_size",
+    "title": "Размер указателя мыши",
+    "category": "visual",
+    "group": "accessibility",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Accessibility",
+    "name": "CursorSize",
+    "value_type": "DWORD",
+    "value": 1,
+    "customizable": {
+      "value_type": "DWORD",
+      "min": 1,
+      "max": 15
+    },
+    "refresh": {
+      "setting": "Accessibility",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "mouse_speed",
+    "title": "Скорость указателя мыши",
+    "category": "system",
+    "group": "mouse",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Control Panel\\Mouse",
+    "name": "MouseSensitivity",
+    "value_type": "SZ",
+    "value": "10",
+    "customizable": {
+      "value_type": "SZ",
+      "allowed": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]
+    },
+    "refresh": {
+      "setting": "Control Panel\\Mouse",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "taskbar_alignment",
+    "title": "Выравнивание панели задач",
+    "category": "visual",
+    "group": "taskbar",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "TaskbarAl",
+    "value_type": "DWORD",
+    "value": 1,
+    "customizable": {
+      "value_type": "DWORD",
+      "allowed": [0, 1]
+    },
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": true
+    }
+    },
+    {
+    "id": "taskbar_search",
+    "title": "Поиск на панели задач",
+    "category": "visual",
+    "group": "taskbar",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+    "name": "SearchboxTaskbarMode",
+    "value_type": "DWORD",
+    "value": 2,
+    "customizable": {
+      "value_type": "DWORD",
+      "allowed": [0, 1, 2]
+    },
+    "refresh": {
+      "setting": "Search",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "custom_cursor",
+    "title": "Курсор мыши",
+    "category": "visual",
+    "group": "mouse",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Control Panel\\Cursors",
+    "name": "Arrow",
+    "value_type": "SZ",
+    "value": "",
+    "customizable": {
+      "value_type": "SZ",
+      "min_length": 1,
+      "max_length": 260
+    },
+    "refresh": {
+      "setting": "Control Panel\\Cursors",
+      "reload_cursors": true
+    }
     }
 ]

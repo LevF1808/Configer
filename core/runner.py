@@ -7,26 +7,30 @@ class Runner:
         self.tweaks_by_id = tweaks_by_id
         self._validate_catalog()
 
-    def dry_run(self, ids):
+    def dry_run(self, ids, values=None):
+        resolved_ids = self.resolve_plan(ids)
+        values = self._validated_values(resolved_ids, values)
         result = []
-        for i in self.resolve_plan(ids):
+        for i in resolved_ids:
             t = self.tweaks_by_id[i]
             existed, current, _ = registry.read_value(t["hive"], t["path"], t["name"])
             result.append({
                 "id": i,
                 "title": t["title"],
                 "before": current if existed else None,
-                "after": t["value"],
+                "after": values.get(i, t["value"]),
             })
         return result
 
-    def apply_plan(self, ids):
+    def apply_plan(self, ids, values=None):
         resolved_ids = self.resolve_plan(ids)
+        values = self._validated_values(resolved_ids, values)
         plan_id = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         entries = []
         changed_tweaks = []
         for i in resolved_ids:
             t = self.tweaks_by_id[i]
+            value = values.get(i, t["value"])
             existed, old_val, old_type = registry.read_value(t["hive"], t["path"], t["name"])
             entries.append({
                 "id": i,
@@ -38,16 +42,54 @@ class Runner:
                 "old_value": old_val,
                 "old_value_type": old_type,
             })
-            registry.write_value(t["hive"], t["path"], t["name"], t["value_type"], t["value"])
+            registry.write_value(t["hive"], t["path"], t["name"], t["value_type"], value)
             if (
                 not existed
-                or old_val != t["value"]
+                or old_val != value
                 or old_type != registry.VALUE_TYPES[t["value_type"]]
             ):
                 changed_tweaks.append(t)
         backup.save_snapshot(plan_id, entries)
         shell_refresh.refresh_shell(changed_tweaks)
         return plan_id
+
+    def _validated_values(self, ids, values):
+        if values is None:
+            return {}
+        if not isinstance(values, dict):
+            raise ValueError("Custom tweak values must be an object")
+
+        selected_ids = set(ids)
+        validated = {}
+        for tweak_id, value in values.items():
+            if tweak_id not in selected_ids:
+                raise ValueError(f"Custom value provided for unselected tweak '{tweak_id}'")
+            tweak = self.tweaks_by_id[tweak_id]
+            options = tweak.get("customizable")
+            if not isinstance(options, dict):
+                raise ValueError(f"Tweak '{tweak_id}' does not accept a custom value")
+
+            if "allowed" in options:
+                if not any(
+                    type(value) is type(allowed) and value == allowed
+                    for allowed in options["allowed"]
+                ):
+                    raise ValueError(f"Invalid value for tweak '{tweak_id}'")
+            elif options.get("value_type") == "DWORD":
+                if type(value) is not int:
+                    raise ValueError(f"Value for tweak '{tweak_id}' must be an integer")
+                minimum = options["min"]
+                maximum = options["max"]
+                step = options.get("step", 1)
+                if value < minimum or value > maximum or (value - minimum) % step:
+                    raise ValueError(f"Value for tweak '{tweak_id}' is out of range")
+            elif options.get("value_type") == "SZ":
+                if not isinstance(value, str) or not options["min_length"] <= len(value) <= options["max_length"]:
+                    raise ValueError(f"Invalid text value for tweak '{tweak_id}'")
+            else:
+                raise ValueError(f"Invalid custom value configuration for tweak '{tweak_id}'")
+            validated[tweak_id] = value
+        return validated
 
     def revert_plan(self, plan_id):
         data = backup.load_snapshot(plan_id)

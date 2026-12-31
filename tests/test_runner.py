@@ -149,7 +149,56 @@ class RunnerRefreshTests(unittest.TestCase):
         refresh.assert_called_once_with([explorer])
 
 
+class RunnerCustomizationTests(unittest.TestCase):
+    def setUp(self):
+        catalog_path = Path(__file__).parents[1] / "catalog" / "tweaks.json"
+        tweaks = json.loads(catalog_path.read_text(encoding="utf-8"))
+        self.runner = Runner({tweak["id"]: tweak for tweak in tweaks})
+
+    def test_custom_values_are_written_and_included_in_the_refresh(self):
+        tweak = self.runner.tweaks_by_id["text_scale"]
+        with patch("core.runner.registry.read_value", return_value=(False, None, None)), \
+                patch("core.runner.registry.write_value") as write_value, \
+                patch("core.runner.backup.save_snapshot"), \
+                patch("core.runner.shell_refresh.refresh_shell") as refresh:
+            self.runner.apply_plan(["text_scale"], {"text_scale": 150})
+
+        write_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\Accessibility",
+            "TextScaleFactor",
+            "DWORD",
+            150,
+        )
+        refresh.assert_called_once_with([tweak])
+
+    def test_custom_values_reject_invalid_or_unselected_values_before_writing(self):
+        with patch("core.runner.registry.write_value") as write_value:
+            with self.assertRaisesRegex(ValueError, "out of range"):
+                self.runner.apply_plan(["text_scale"], {"text_scale": 151})
+            with self.assertRaisesRegex(ValueError, "unselected tweak"):
+                self.runner.apply_plan(
+                    ["text_scale"],
+                    {"cursor_size": 5},
+                )
+
+        write_value.assert_not_called()
+
+
 class ShellRefreshTests(unittest.TestCase):
+    def test_reloads_cursor_scheme_when_requested(self):
+        tweak = {
+            "refresh": {
+                "setting": "Control Panel\\Cursors",
+                "reload_cursors": True,
+            }
+        }
+        with patch("core.shell_refresh._broadcast_setting_change"), \
+                patch("core.shell_refresh._reload_cursors") as reload_cursors:
+            refresh_shell([tweak])
+
+        reload_cursors.assert_called_once_with()
+
     def test_settings_in_catalog_do_not_restart_explorer(self):
         catalog_path = Path(__file__).parents[1] / "catalog" / "tweaks.json"
         tweaks = json.loads(catalog_path.read_text(encoding="utf-8"))

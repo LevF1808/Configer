@@ -4,19 +4,24 @@ import subprocess
 HWND_BROADCAST = 0xFFFF
 WM_SETTINGCHANGE = 0x001A
 SMTO_ABORTIFHUNG = 0x0002
+SPI_SETCURSORS = 0x0057
+SPIF_UPDATEINIFILE = 0x0001
+SPIF_SENDCHANGE = 0x0002
 
 
 def refresh_shell(tweaks):
     settings = set()
     restart_explorer = False
+    reload_cursors = False
     for tweak in tweaks:
         refresh = tweak.get("refresh", {})
         setting = refresh.get("setting")
         if setting:
             settings.add(setting)
         restart_explorer = restart_explorer or refresh.get("restart_explorer", False)
+        reload_cursors = reload_cursors or refresh.get("reload_cursors", False)
 
-    if not settings and not restart_explorer:
+    if not settings and not restart_explorer and not reload_cursors:
         return
 
     if not hasattr(subprocess, "CREATE_NO_WINDOW"):
@@ -25,8 +30,35 @@ def refresh_shell(tweaks):
     for setting in sorted(settings):
         _broadcast_setting_change(setting)
 
+    if reload_cursors:
+        _reload_cursors()
+
     if restart_explorer:
         _restart_explorer()
+
+
+def _reload_cursors():
+    import ctypes
+
+    system_parameters_info = ctypes.WinDLL(
+        "user32", use_last_error=True
+    ).SystemParametersInfoW
+    system_parameters_info.argtypes = [
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_void_p,
+        ctypes.c_uint,
+    ]
+    system_parameters_info.restype = ctypes.c_int
+    result = system_parameters_info(
+        SPI_SETCURSORS,
+        0,
+        None,
+        SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
+    )
+    if not result:
+        error = ctypes.get_last_error()
+        raise OSError(error, "Windows could not reload the cursor scheme")
 
 
 def _broadcast_setting_change(setting):
