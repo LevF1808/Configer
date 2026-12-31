@@ -8,21 +8,23 @@
   </head>
   <body>
     <main class="window" data-theme="light">
-      <header class="topbar">
-        <span class="brand">Configer</span>
-        <button class="appearance-toggle" id="appearance-toggle" type="button" aria-label="Переключить оформление">◐</button>
-      </header>
-      <div class="progress" aria-label="Шаг мастера">
-        <span class="progress-fill" id="progress-fill"></span>
+      <button class="appearance-toggle" id="appearance-toggle" type="button" aria-label="Переключить оформление">◐</button>
+      <div class="step-indicator" id="step-indicator" hidden>
+        <p class="eyebrow" id="step-counter"></p>
+        <div class="progress" role="progressbar" aria-label="Шаг мастера" aria-valuemin="0" aria-valuemax="4">
+          <span class="progress-fill" id="progress-fill"></span>
+        </div>
       </div>
       <section class="page active" data-page="welcome">
         <p class="eyebrow">МАСТЕР НАСТРОЙКИ</p>
         <h1>Добро пожаловать в Configer</h1>
-        <p class="description">Настройте Windows под себя — это займёт всего пару шагов.</p>
+        <p class="description">Настройте Windows под себя — это займёт всего несколько шагов.</p>
         <button class="primary welcome-button" data-next="theme" type="button">Начать настройку</button>
+        <div class="welcome-links">
+          <button class="secondary" data-next="chat" type="button">Режим ИИ</button>
+        </div>
       </section>
       <section class="page" data-page="theme" hidden>
-        <p class="eyebrow">ШАГ 1 ИЗ 2</p>
         <h1>Выберите тему</h1>
         <p class="description">Какое оформление Windows вам больше нравится?</p>
         <div class="choice-grid">
@@ -41,12 +43,11 @@
         </div>
         <div class="actions">
           <button class="secondary" data-back="welcome" type="button">Назад</button>
-          <button class="primary" data-next="explorer" type="button">Далее</button>
+          <button class="primary" data-next="extensions" type="button">Далее</button>
         </div>
       </section>
-      <section class="page" data-page="explorer" hidden>
-        <p class="eyebrow">ШАГ 2 ИЗ 2</p>
-        <h1>Настройка проводника</h1>
+      <section class="page" data-page="extensions" hidden>
+        <h1>Расширения файлов</h1>
         <p class="description">Выберите, показывать ли расширения файлов, например <code>.txt</code> или <code>.jpg</code>.</p>
         <label class="check-card">
           <input id="show-extensions" type="checkbox" checked>
@@ -57,7 +58,56 @@
         </label>
         <div class="actions">
           <button class="secondary" data-back="theme" type="button">Назад</button>
-          <button class="primary" data-next="summary" type="button">К результату</button>
+          <button class="primary" data-next="hidden-files" type="button">Далее</button>
+        </div>
+      </section>
+      <section class="page" data-page="hidden-files" hidden>
+        <h1>Скрытые файлы</h1>
+        <p class="description">Показывать скрытые, но не системные файлы в проводнике?</p>
+        <label class="check-card">
+          <input id="show-hidden-files" type="checkbox">
+          <span><strong>Показывать скрытые файлы</strong><small>Системные защищённые файлы останутся скрытыми.</small></span>
+        </label>
+        <div class="actions">
+          <button class="secondary" data-back="extensions" type="button">Назад</button>
+          <button class="primary" data-next="clipboard" type="button">Далее</button>
+        </div>
+      </section>
+      <section class="page" data-page="clipboard" hidden>
+        <h1>История буфера обмена</h1>
+        <p class="description">Включить историю скопированных элементов, доступную по сочетанию клавиш Win + V?</p>
+        <label class="check-card">
+          <input id="clipboard-history" type="checkbox">
+          <span><strong>Включить историю буфера обмена</strong><small>Windows сохранит список недавних скопированных элементов.</small></span>
+        </label>
+        <div class="actions">
+          <button class="secondary" data-back="hidden-files" type="button">Назад</button>
+          <button class="primary" data-next="this-pc" type="button">Далее</button>
+        </div>
+      </section>
+      <section class="page" data-page="this-pc" hidden>
+        <h1>Стартовая папка проводника</h1>
+        <p class="description">Открывать проводник в разделе «Этот компьютер» вместо быстрого доступа?</p>
+        <label class="check-card">
+          <input id="explorer-this-pc" type="checkbox">
+          <span><strong>Открывать «Этот компьютер»</strong><small>Изменится начальный раздел проводника.</small></span>
+        </label>
+        <div class="actions">
+          <button class="secondary" data-back="clipboard" type="button">Назад</button>
+          <button class="primary" data-next="wallpaper" type="button">Далее</button>
+        </div>
+      </section>
+      <section class="page" data-page="wallpaper" hidden>
+        <h1>Обои рабочего стола</h1>
+        <p class="description">Выберите изображение на компьютере — Configer установит его как обои после подтверждения.</p>
+        <div class="wallpaper-picker">
+          <p id="wallpaper-name">Файл не выбран</p>
+          <button class="primary" id="wallpaper-button" type="button">Выбрать файл</button>
+        </div>
+        <button class="secondary external-button" data-external="wallpapers" type="button">Найти обои на Unsplash</button>
+        <div class="actions">
+          <button class="secondary" data-back="this-pc" type="button">Назад</button>
+          <button class="primary" data-next="equalizer" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="summary" hidden>
@@ -66,8 +116,31 @@
         <p class="description" id="summary-description">Настройки можно изменить здесь или вернуться к предыдущим шагам.</p>
         <ul class="settings-list" id="settings-list"></ul>
         <div class="actions">
-          <button class="secondary" data-back="explorer" type="button">Назад</button>
+          <button class="secondary" data-back="equalizer" type="button">Назад</button>
           <button class="primary" id="apply-button" type="button">Применить настройки</button>
+        </div>
+        <button class="secondary restart-button" id="start-over-button" type="button">Начать заново</button>
+      </section>
+      <section class="page" data-page="chat" hidden>
+        <p class="eyebrow">CONFIGER</p>
+        <h1>ИИ-чат</h1>
+        <p class="description">Поле для сообщения. Подключение ИИ пока не настроено.</p>
+        <label class="chat-field">
+          <span>Ваше сообщение</span>
+          <textarea id="chat-message" rows="7" placeholder="Напишите сообщение..."></textarea>
+        </label>
+        <div class="actions">
+          <button class="secondary" data-back="welcome" type="button">Назад</button>
+        </div>
+      </section>
+      <section class="page" data-page="equalizer" hidden>
+        <p class="eyebrow">ДОПОЛНИТЕЛЬНАЯ ПРОГРАММА</p>
+        <h1>Эквалайзер для звука</h1>
+        <p class="description">Equalizer APO — отдельная программа для настройки системного звука. Она не устанавливается автоматически.</p>
+        <button class="primary" data-external="equalizer" type="button">Открыть загрузку Equalizer APO</button>
+        <div class="actions">
+          <button class="secondary" data-back="wallpaper" type="button">Назад</button>
+          <button class="primary" data-next="summary" type="button">К результату</button>
         </div>
       </section>
       <p id="status" role="status" aria-live="polite"></p>

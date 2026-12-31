@@ -98,5 +98,61 @@
       "setting": "ShellState",
       "restart_explorer": false
     }
+    },
+    {
+    "id": "show_hidden_files",
+    "title": "Показывать скрытые файлы",
+    "category": "explorer",
+    "group": "explorer",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "Hidden",
+    "value_type": "DWORD",
+    "value": 1,
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "clipboard_history",
+    "title": "История буфера обмена",
+    "category": "system",
+    "group": "system",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Clipboard",
+    "name": "EnableClipboardHistory",
+    "value_type": "DWORD",
+    "value": 1
+    },
+    {
+    "id": "explorer_this_pc",
+    "title": "Открывать проводник в разделе «Этот компьютер»",
+    "category": "explorer",
+    "group": "explorer",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "LaunchTo",
+    "value_type": "DWORD",
+    "value": 1,
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": false
+    }
     }
 ]

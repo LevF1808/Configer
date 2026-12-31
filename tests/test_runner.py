@@ -41,6 +41,20 @@ class RunnerDependencyTests(unittest.TestCase):
             ["light_system_theme", "light_theme"],
         )
 
+    def test_selected_system_functions_are_resolved(self):
+        catalog_path = Path(__file__).parents[1] / "catalog" / "tweaks.json"
+        tweaks = json.loads(catalog_path.read_text(encoding="utf-8"))
+        runner = Runner({tweak["id"]: tweak for tweak in tweaks})
+
+        self.assertEqual(
+            runner.resolve_plan([
+                "show_hidden_files",
+                "clipboard_history",
+                "explorer_this_pc",
+            ]),
+            ["show_hidden_files", "clipboard_history", "explorer_this_pc"],
+        )
+
     def test_graph_and_plan_include_dependencies_before_dependents(self):
         runner = Runner({
             "base": make_tweak("base", group="system"),
@@ -71,6 +85,20 @@ class RunnerDependencyTests(unittest.TestCase):
                 "first": make_tweak("first", requires=["second"]),
                 "second": make_tweak("second", requires=["first"]),
             })
+
+    def test_revert_restores_saved_wallpaper(self):
+        runner = Runner({})
+
+        with patch(
+            "core.runner.backup.load_snapshot",
+            return_value={
+                "entries": [{"type": "wallpaper", "old_path": "C:\\old.jpg"}]
+            },
+        ), patch("core.wallpaper.set_wallpaper") as set_wallpaper, \
+                patch("core.runner.shell_refresh.refresh_shell"):
+            runner.revert_plan("wallpaper-plan")
+
+        set_wallpaper.assert_called_once_with("C:\\old.jpg")
 
 
 class RunnerRefreshTests(unittest.TestCase):
@@ -128,7 +156,14 @@ class ShellRefreshTests(unittest.TestCase):
         changed_tweaks = [
             tweak
             for tweak in tweaks
-            if tweak["id"] in {"dark_system_theme", "dark_theme", "show_extensions"}
+            if tweak["id"] in {
+                "dark_system_theme",
+                "dark_theme",
+                "show_extensions",
+                "show_hidden_files",
+                "clipboard_history",
+                "explorer_this_pc",
+            }
         ]
 
         with patch("core.shell_refresh._broadcast_setting_change"), \

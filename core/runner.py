@@ -53,6 +53,11 @@ class Runner:
         data = backup.load_snapshot(plan_id)
         changed_tweaks = []
         for e in reversed(data["entries"]):
+            if e.get("type") == "wallpaper":
+                from core import wallpaper
+
+                wallpaper.set_wallpaper(e["old_path"])
+                continue
             existed, current, current_type = registry.read_value(
                 e["hive"], e["path"], e["name"]
             )
