@@ -1,0 +1,158 @@
+import unittest
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+from core.runner import Runner
+from core.shell_refresh import refresh_shell
+
+
+def make_tweak(tweak_id, **metadata):
+    return {
+        "id": tweak_id,
+        "title": tweak_id,
+        "hive": "HKCU",
+        "path": "Software\\Test",
+        "name": tweak_id,
+        "value_type": "DWORD",
+        "value": 1,
+        **metadata,
+    }
+
+
+class RunnerDependencyTests(unittest.TestCase):
+    def test_dark_theme_selects_both_app_and_system_preferences(self):
+        catalog_path = Path(__file__).parents[1] / "catalog" / "tweaks.json"
+        tweaks = json.loads(catalog_path.read_text(encoding="utf-8"))
+        runner = Runner({tweak["id"]: tweak for tweak in tweaks})
+
+        self.assertEqual(
+            runner.resolve_plan(["dark_theme"]),
+            ["dark_system_theme", "dark_theme"],
+        )
+
+    def test_graph_and_plan_include_dependencies_before_dependents(self):
+        runner = Runner({
+            "base": make_tweak("base", group="system"),
+            "feature": make_tweak("feature", group="system", requires=["base"]),
+        })
+
+        self.assertEqual(runner.resolve_plan(["feature"]), ["base", "feature"])
+        self.assertEqual(
+            runner.dependency_graph()["requires"],
+            [{"from": "feature", "to": "base"}],
+        )
+
+    def test_conflicts_abort_before_registry_writes(self):
+        runner = Runner({
+            "first": make_tweak("first", conflicts_with=["second"]),
+            "second": make_tweak("second"),
+        })
+
+        with patch("core.runner.registry.write_value") as write_value:
+            with self.assertRaisesRegex(ValueError, "conflict"):
+                runner.apply_plan(["first", "second"])
+
+        write_value.assert_not_called()
+
+    def test_catalog_rejects_dependency_cycles(self):
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            Runner({
+                "first": make_tweak("first", requires=["second"]),
+                "second": make_tweak("second", requires=["first"]),
+            })
+
+
+class RunnerRefreshTests(unittest.TestCase):
+    def test_refreshes_only_values_that_changed(self):
+        explorer = make_tweak(
+            "explorer",
+            refresh={"setting": "ShellState", "restart_explorer": True},
+        )
+        runner = Runner({"explorer": explorer})
+
+        with patch("core.runner.registry.read_value", return_value=(True, 1, 4)), \
+                patch("core.runner.registry.write_value") as write_value, \
+                patch("core.runner.backup.save_snapshot"), \
+                patch("core.runner.shell_refresh.refresh_shell") as refresh:
+            runner.apply_plan(["explorer"])
+
+        write_value.assert_called_once()
+        refresh.assert_called_once_with([])
+
+    def test_refreshes_when_registry_type_changed(self):
+        explorer = make_tweak(
+            "explorer",
+            refresh={"setting": "ShellState", "restart_explorer": True},
+        )
+        runner = Runner({"explorer": explorer})
+
+        with patch("core.runner.registry.read_value", return_value=(True, 1, 1)), \
+                patch("core.runner.registry.write_value"), \
+                patch("core.runner.backup.save_snapshot"), \
+                patch("core.runner.shell_refresh.refresh_shell") as refresh:
+            runner.apply_plan(["explorer"])
+
+        refresh.assert_called_once_with([explorer])
+
+    def test_refreshes_changed_tweak_after_apply(self):
+        explorer = make_tweak(
+            "explorer",
+            refresh={"setting": "ShellState", "restart_explorer": True},
+        )
+        runner = Runner({"explorer": explorer})
+
+        with patch("core.runner.registry.read_value", return_value=(False, None, None)), \
+                patch("core.runner.registry.write_value"), \
+                patch("core.runner.backup.save_snapshot"), \
+                patch("core.runner.shell_refresh.refresh_shell") as refresh:
+            runner.apply_plan(["explorer"])
+
+        refresh.assert_called_once_with([explorer])
+
+
+class ShellRefreshTests(unittest.TestCase):
+    def test_broadcast_uses_timeout_and_abort_if_hung(self):
+        from core.shell_refresh import (
+            HWND_BROADCAST,
+            SMTO_ABORTIFHUNG,
+            WM_SETTINGCHANGE,
+            _broadcast_setting_change,
+        )
+
+        with patch("ctypes.WinDLL") as load_library:
+            send_message = load_library.return_value.SendMessageTimeoutW
+            send_message.return_value = 1
+            _broadcast_setting_change("ShellState")
+
+        load_library.assert_called_once_with("user32", use_last_error=True)
+        args = send_message.call_args.args
+        self.assertEqual(args[:6], (
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            0,
+            "ShellState",
+            SMTO_ABORTIFHUNG,
+            5000,
+        ))
+
+    def test_broadcasts_each_setting_once_then_restarts_if_requested(self):
+        tweaks = [
+            {"refresh": {"setting": "ShellState", "restart_explorer": True}},
+            {"refresh": {"setting": "ImmersiveColorSet"}},
+            {"refresh": {"setting": "ShellState"}},
+        ]
+
+        with patch("core.shell_refresh._broadcast_setting_change") as broadcast, \
+                patch("core.shell_refresh._restart_explorer") as restart:
+            refresh_shell(tweaks)
+
+        self.assertEqual(
+            [call.args[0] for call in broadcast.call_args_list],
+            ["ImmersiveColorSet", "ShellState"],
+        )
+        restart.assert_called_once_with()
+
+
+if __name__ == "__main__":
+    unittest.main()

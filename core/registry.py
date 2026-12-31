@@ -5,6 +5,12 @@ HIVES = {
     "HKLM": winreg.HKEY_LOCAL_MACHINE,
 }
 
+VALUE_TYPES = {
+    "DWORD": winreg.REG_DWORD,
+    "SZ": winreg.REG_SZ,
+}
+
+
 def read_value(hive, path, name):
     try:
         with winreg.OpenKey(HIVES[hive], path, 0, winreg.KEY_READ) as key:
@@ -14,7 +20,10 @@ def read_value(hive, path, name):
         return False, None, None
 
 def write_value(hive, path, name, value_type, value):
-    reg_type = winreg.REG_DWORD if value_type == "DWORD" else winreg.REG_SZ
+    try:
+        reg_type = VALUE_TYPES[value_type]
+    except KeyError as exc:
+        raise ValueError(f"Unsupported registry value type: {value_type}") from exc
     with winreg.CreateKeyEx(HIVES[hive], path, 0, winreg.KEY_WRITE) as key:
         winreg.SetValueEx(key, name, 0, reg_type, value)
 

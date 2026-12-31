@@ -3,6 +3,9 @@
     "id": "dark_theme",
     "title": "Тёмная тема приложений",
     "category": "visual",
+    "group": "appearance",
+    "requires": ["dark_system_theme"],
+    "conflicts_with": [],
     "risk": "safe",
     "requires_admin": false,
     "type": "registry",
@@ -10,12 +13,39 @@
     "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
     "name": "AppsUseLightTheme",
     "value_type": "DWORD",
-    "value": 0
+    "value": 0,
+    "refresh": {
+      "setting": "ImmersiveColorSet",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "dark_system_theme",
+    "title": "Тёмная тема Windows",
+    "category": "visual",
+    "group": "appearance",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+    "name": "SystemUsesLightTheme",
+    "value_type": "DWORD",
+    "value": 0,
+    "refresh": {
+      "setting": "ImmersiveColorSet",
+      "restart_explorer": true
+    }
     },
     {
     "id": "show_extensions",
     "title": "Показывать расширения файлов",
     "category": "explorer",
+    "group": "explorer",
+    "requires": [],
+    "conflicts_with": [],
     "risk": "safe",
     "requires_admin": false,
     "type": "registry",
@@ -23,6 +53,10 @@
     "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
     "name": "HideFileExt",
     "value_type": "DWORD",
-    "value": 0
+    "value": 0,
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": true
+    }
     }
 ]
