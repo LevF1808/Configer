@@ -1,7 +1,48 @@
 import argparse
 import json
 from pathlib import Path
+
 from core.runner import Runner
+
+
+PROJECT_DIR = Path(__file__).resolve().parent
+
+
+def load_runner():
+    tweaks = json.loads(
+        (PROJECT_DIR / "catalog" / "tweaks.json").read_text(encoding="utf-8")
+    )
+    return Runner({t["id"]: t for t in tweaks})
+
+
+class SettingsApi:
+    def __init__(self, runner):
+        self.runner = runner
+        self.titles = {
+            "dark_theme": "Тема",
+            "show_extensions": "Расширения файлов",
+        }
+
+    def apply_tweak(self, tweak_id):
+        if tweak_id not in self.titles:
+            raise ValueError(f"Неизвестная настройка: {tweak_id}")
+        plan_id = self.runner.apply_plan([tweak_id])
+        return f"{self.titles[tweak_id]} применена. Резервная копия: {plan_id}"
+
+
+def open_window(runner):
+    import webview
+
+    webview.create_window(
+        "Configer",
+        url=(PROJECT_DIR / "ui" / "index.html").as_uri(),
+        js_api=SettingsApi(runner),
+        width=380,
+        height=300,
+        min_size=(340, 260),
+        resizable=False,
+    )
+    webview.start()
 
 
 def main():
@@ -9,19 +50,14 @@ def main():
     parser.add_argument("--revert", metavar="PLAN_ID", help="revert a saved plan")
     args = parser.parse_args()
 
-    tweaks = json.loads(Path("catalog/tweaks.json").read_text(encoding="utf-8"))
-    runner = Runner({t["id"]: t for t in tweaks})
+    runner = load_runner()
 
     if args.revert:
         runner.revert_plan(args.revert)
         print(f"Откат выполнен для плана {args.revert}")
         return
 
-    ids = ["dark_theme"]
-    print("До применения:", runner.dry_run(ids))
-    plan_id = runner.apply_plan(ids)
-    print(f"Применено. Снимок: backups/{plan_id}.json")
-    print(f"Для отката запустите: python main.py --revert {plan_id}")
+    open_window(runner)
 
 
 if __name__ == "__main__":

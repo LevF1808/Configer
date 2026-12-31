@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-BACKUP_DIR = Path("backups")
+BACKUP_DIR = Path(__file__).resolve().parents[1] / "backups"
 
 def save_snapshot(plan_id, entries):
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)

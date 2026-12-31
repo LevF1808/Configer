@@ -112,6 +112,21 @@ class RunnerRefreshTests(unittest.TestCase):
 
 
 class ShellRefreshTests(unittest.TestCase):
+    def test_settings_in_catalog_do_not_restart_explorer(self):
+        catalog_path = Path(__file__).parents[1] / "catalog" / "tweaks.json"
+        tweaks = json.loads(catalog_path.read_text(encoding="utf-8"))
+        changed_tweaks = [
+            tweak
+            for tweak in tweaks
+            if tweak["id"] in {"dark_system_theme", "dark_theme", "show_extensions"}
+        ]
+
+        with patch("core.shell_refresh._broadcast_setting_change"), \
+                patch("core.shell_refresh._restart_explorer") as restart:
+            refresh_shell(changed_tweaks)
+
+        restart.assert_not_called()
+
     def test_broadcast_uses_timeout_and_abort_if_hung(self):
         from core.shell_refresh import (
             HWND_BROADCAST,
