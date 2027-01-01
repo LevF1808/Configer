@@ -1,12 +1,226 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from main import SettingsApi
+from core import registry
+from main import SettingsApi, open_window
 
 
 class SettingsApiTests(unittest.TestCase):
+    def test_windows_theme_uses_the_app_theme_setting(self):
+        api = SettingsApi(Mock())
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(True, 0, registry.VALUE_TYPES["DWORD"]),
+        ) as read_value:
+            self.assertEqual(api.get_windows_theme(), "dark")
+
+        read_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            "AppsUseLightTheme",
+        )
+
+    def test_windows_theme_falls_back_to_system_theme_when_app_theme_is_missing(self):
+        api = SettingsApi(Mock())
+
+        with patch(
+            "main.registry.read_value",
+            side_effect=[
+                (False, None, None),
+                (True, 0, registry.VALUE_TYPES["DWORD"]),
+            ],
+        ):
+            self.assertEqual(api.get_windows_theme(), "dark")
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(False, None, None),
+        ):
+            self.assertEqual(api.get_windows_theme(), "light")
+
+    def test_windows_theme_rejects_invalid_registry_values(self):
+        api = SettingsApi(Mock())
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(True, 2, registry.VALUE_TYPES["DWORD"]),
+        ):
+            with self.assertRaisesRegex(ValueError, "Недопустимое значение"):
+                api.get_windows_theme()
+
+    def test_auto_hdr_defaults_to_off_when_no_directx_setting_exists(self):
+        api = SettingsApi(Mock())
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(False, None, None),
+        ) as read_value:
+            self.assertFalse(api.get_auto_hdr_enabled())
+
+        read_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+            "DirectXUserGlobalSettings",
+            view=32,
+        )
+
+    def test_windows_version_detection_distinguishes_windows_10_and_11(self):
+        api = SettingsApi(Mock())
+
+        with patch(
+            "main.sys.getwindowsversion",
+            return_value=SimpleNamespace(major=10, minor=0, build=19045),
+        ):
+            self.assertEqual(
+                api.get_windows_version(),
+                {
+                    "name": "Windows 10",
+                    "build": 19045,
+                    "supports_windows_11_features": False,
+                },
+            )
+
+        with patch(
+            "main.sys.getwindowsversion",
+            return_value=SimpleNamespace(major=10, minor=0, build=22631),
+        ):
+            self.assertEqual(
+                api.get_windows_version(),
+                {
+                    "name": "Windows 11",
+                    "build": 22631,
+                    "supports_windows_11_features": True,
+                },
+            )
+
+    def test_rollback_uses_the_most_recent_available_snapshot(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with patch(
+            "main.backup.list_available_snapshots",
+            return_value=["2026-12-30_10-00-00", "2026-12-31_12-00-00"],
+        ):
+            self.assertEqual(
+                api.get_latest_rollback_plan(),
+                "2026-12-31_12-00-00",
+            )
+            result = api.revert_latest_settings()
+
+        runner.revert_plan.assert_called_once_with("2026-12-31_12-00-00")
+        self.assertIn("2026-12-31_12-00-00", result)
+
+    def test_rollback_without_available_snapshots_is_rejected(self):
+        api = SettingsApi(Mock())
+
+        with patch("main.backup.list_available_snapshots", return_value=[]):
+            with self.assertRaisesRegex(ValueError, "Нет доступных резервных копий"):
+                api.revert_latest_settings()
+
+    def test_auto_hdr_registry_access_uses_32_bit_view(self):
+        with patch("core.registry.winreg.OpenKey") as open_key, \
+                patch(
+                    "core.registry.winreg.QueryValueEx",
+                    return_value=("AutoHDREnable=1;", registry.VALUE_TYPES["SZ"]),
+                ):
+            self.assertEqual(
+                registry.read_value(
+                    "HKCU",
+                    "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+                    "DirectXUserGlobalSettings",
+                    view=32,
+                ),
+                (True, "AutoHDREnable=1;", registry.VALUE_TYPES["SZ"]),
+            )
+
+        open_key.assert_called_once_with(
+            registry.HIVES["HKCU"],
+            "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+            0,
+            registry.winreg.KEY_READ | registry.winreg.KEY_WOW64_32KEY,
+        )
+
+    def test_auto_hdr_reads_and_merges_directx_flags(self):
+        settings = (
+            "HighPerfAdapter=adapter;AutoHDREnable=0;"
+            "SwapEffectUpgradeEnable=0;KeepThis=unchanged;"
+        )
+        enabled_settings = (
+            "HighPerfAdapter=adapter;AutoHDREnable=1;"
+            "SwapEffectUpgradeEnable=1;KeepThis=unchanged;"
+        )
+        api = SettingsApi(Mock())
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(True, settings, registry.VALUE_TYPES["SZ"]),
+        ):
+            self.assertFalse(api.get_auto_hdr_enabled())
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(True, enabled_settings, registry.VALUE_TYPES["SZ"]),
+        ):
+            self.assertTrue(api.get_auto_hdr_enabled())
+
+        self.assertEqual(
+            api._with_auto_hdr_enabled(settings, True),
+            "HighPerfAdapter=adapter;AutoHDREnable=1;"
+            "SwapEffectUpgradeEnable=1;KeepThis=unchanged;",
+        )
+        self.assertEqual(
+            api._with_auto_hdr_enabled(enabled_settings, False),
+            "HighPerfAdapter=adapter;AutoHDREnable=0;"
+            "SwapEffectUpgradeEnable=1;KeepThis=unchanged;",
+        )
+
+    def test_apply_settings_merges_auto_hdr_without_discarding_other_flags(self):
+        runner = Mock()
+        runner.apply_plan.return_value = "test-plan"
+        api = SettingsApi(runner)
+        settings = "HighPerfAdapter=adapter;AutoHDREnable=0;KeepThis=1;"
+
+        with patch(
+            "main.registry.read_value",
+            return_value=(True, settings, registry.VALUE_TYPES["SZ"]),
+        ) as read_value:
+            api.apply_settings(
+                ["auto_hdr"],
+                custom_values={"auto_hdr": True},
+            )
+
+        read_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+            "DirectXUserGlobalSettings",
+            view=32,
+        )
+        runner.apply_plan.assert_called_once_with(
+            ["auto_hdr"],
+            {
+                "auto_hdr": (
+                    "HighPerfAdapter=adapter;AutoHDREnable=1;"
+                    "KeepThis=1;SwapEffectUpgradeEnable=1;"
+                )
+            },
+        )
+
+    def test_apply_settings_rejects_non_boolean_auto_hdr_values(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with self.assertRaisesRegex(ValueError, "переключателя"):
+            api.apply_settings(
+                ["auto_hdr"],
+                custom_values={"auto_hdr": "1"},
+            )
+
+        runner.apply_plan.assert_not_called()
+
     def test_last_page_is_persisted_between_api_instances(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict("os.environ", {"APPDATA": directory}):
@@ -24,11 +238,47 @@ class SettingsApiTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Неизвестная страница"):
                     api.save_last_page("not-a-page")
 
+    def test_removed_windows_language_page_restores_to_accent_color(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict("os.environ", {"APPDATA": directory}):
+                path = SettingsApi(Mock())._progress_file()
+                path.parent.mkdir(parents=True)
+                path.write_text(
+                    '{"last_page":"windows-language"}',
+                    encoding="utf-8",
+                )
+
+                self.assertEqual(SettingsApi(Mock()).get_last_page(), "accent-color")
+
+    def test_removed_cursor_download_page_restores_to_cursor_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict("os.environ", {"APPDATA": directory}):
+                path = SettingsApi(Mock())._progress_file()
+                path.parent.mkdir(parents=True)
+                path.write_text(
+                    '{"last_page":"cursor-download"}',
+                    encoding="utf-8",
+                )
+
+                self.assertEqual(SettingsApi(Mock()).get_last_page(), "cursor")
+
     def test_native_window_handle_is_private_for_pywebview_bridge(self):
         api = SettingsApi(Mock())
 
         self.assertNotIn("window", vars(api))
         self.assertIsNone(api._window)
+
+    def test_open_window_allows_native_edge_resizing(self):
+        webview = Mock()
+        window = Mock()
+        webview.create_window.return_value = window
+        with patch.dict("sys.modules", {"webview": webview}):
+            open_window(Mock())
+
+        options = webview.create_window.call_args.kwargs
+        self.assertTrue(options["resizable"])
+        self.assertEqual(options["min_size"], (800, 600))
+        webview.start.assert_called_once()
 
     def test_apply_tweak_calls_runner_and_returns_backup_id(self):
         runner = Mock()
@@ -39,6 +289,15 @@ class SettingsApiTests(unittest.TestCase):
 
         runner.apply_plan.assert_called_once_with(["dark_theme"])
         self.assertIn("test-plan", message)
+
+    def test_apply_tweak_requires_an_explicit_auto_hdr_state(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with self.assertRaisesRegex(ValueError, "Auto HDR"):
+            api.apply_tweak("auto_hdr")
+
+        runner.apply_plan.assert_not_called()
 
     def test_rejects_unknown_tweak(self):
         runner = Mock()
@@ -70,6 +329,29 @@ class SettingsApiTests(unittest.TestCase):
             ["text_scale"],
             {"text_scale": 150},
         )
+
+    def test_apply_settings_accepts_mouse_and_start_menu_controls(self):
+        runner = Mock()
+        runner.apply_plan.return_value = "test-plan"
+        api = SettingsApi(runner)
+        tweak_ids = [
+            "mouse_primary_button",
+            "mouse_wheel_lines",
+            "start_recent_items",
+            "start_track_apps",
+            "start_layout",
+        ]
+        values = {
+            "mouse_primary_button": "1",
+            "mouse_wheel_lines": "5",
+            "start_recent_items": 0,
+            "start_track_apps": 0,
+            "start_layout": 1,
+        }
+
+        api.apply_settings(tweak_ids, custom_values=values)
+
+        runner.apply_plan.assert_called_once_with(tweak_ids, values)
 
     @patch("main.backup.save_snapshot")
     @patch("main.backup.load_snapshot", return_value={"entries": []})

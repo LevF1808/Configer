@@ -13,7 +13,7 @@ class Runner:
         result = []
         for i in resolved_ids:
             t = self.tweaks_by_id[i]
-            existed, current, _ = registry.read_value(t["hive"], t["path"], t["name"])
+            existed, current, _ = self._read_value(t)
             result.append({
                 "id": i,
                 "title": t["title"],
@@ -31,8 +31,8 @@ class Runner:
         for i in resolved_ids:
             t = self.tweaks_by_id[i]
             value = values.get(i, t["value"])
-            existed, old_val, old_type = registry.read_value(t["hive"], t["path"], t["name"])
-            entries.append({
+            existed, old_val, old_type = self._read_value(t)
+            entry = {
                 "id": i,
                 "type": "registry",
                 "hive": t["hive"],
@@ -41,8 +41,11 @@ class Runner:
                 "existed": existed,
                 "old_value": old_val,
                 "old_value_type": old_type,
-            })
-            registry.write_value(t["hive"], t["path"], t["name"], t["value_type"], value)
+            }
+            if "registry_view" in t:
+                entry["registry_view"] = t["registry_view"]
+            entries.append(entry)
+            self._write_value(t, value)
             if (
                 not existed
                 or old_val != value
@@ -52,6 +55,26 @@ class Runner:
         backup.save_snapshot(plan_id, entries)
         shell_refresh.refresh_shell(changed_tweaks)
         return plan_id
+
+    @staticmethod
+    def _read_value(tweak):
+        arguments = (tweak["hive"], tweak["path"], tweak["name"])
+        if "registry_view" not in tweak:
+            return registry.read_value(*arguments)
+        return registry.read_value(*arguments, view=tweak["registry_view"])
+
+    @staticmethod
+    def _write_value(tweak, value):
+        arguments = (
+            tweak["hive"],
+            tweak["path"],
+            tweak["name"],
+            tweak["value_type"],
+            value,
+        )
+        if "registry_view" not in tweak:
+            return registry.write_value(*arguments)
+        return registry.write_value(*arguments, view=tweak["registry_view"])
 
     def _validated_values(self, ids, values):
         if values is None:
@@ -100,14 +123,33 @@ class Runner:
 
                 wallpaper.set_wallpaper(e["old_path"])
                 continue
-            existed, current, current_type = registry.read_value(
-                e["hive"], e["path"], e["name"]
-            )
+            view = e.get("registry_view")
+            if view is None:
+                existed, current, current_type = registry.read_value(
+                    e["hive"], e["path"], e["name"]
+                )
+            else:
+                existed, current, current_type = registry.read_value(
+                    e["hive"], e["path"], e["name"], view=view
+                )
             if e["existed"]:
                 v_type = "DWORD" if e["old_value_type"] == 4 else "SZ"
-                registry.write_value(e["hive"], e["path"], e["name"], v_type, e["old_value"])
+                if view is None:
+                    registry.write_value(
+                        e["hive"], e["path"], e["name"], v_type, e["old_value"]
+                    )
+                else:
+                    registry.write_value(
+                        e["hive"], e["path"], e["name"], v_type, e["old_value"],
+                        view=view,
+                    )
             else:
-                registry.delete_value(e["hive"], e["path"], e["name"])
+                if view is None:
+                    registry.delete_value(e["hive"], e["path"], e["name"])
+                else:
+                    registry.delete_value(
+                        e["hive"], e["path"], e["name"], view=view
+                    )
             if (
                 existed != e["existed"]
                 or (
@@ -122,6 +164,7 @@ class Runner:
                 if tweak:
                     changed_tweaks.append(tweak)
         shell_refresh.refresh_shell(changed_tweaks)
+        backup.mark_reverted(plan_id)
 
     def dependency_graph(self):
         nodes = []

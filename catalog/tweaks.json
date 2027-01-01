@@ -80,6 +80,31 @@
     }
     },
     {
+    "id": "accent_color",
+    "title": "Акцентный цвет Windows",
+    "category": "visual",
+    "group": "appearance",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\DWM",
+    "name": "AccentColor",
+    "value_type": "DWORD",
+    "value": 4278221015,
+    "customizable": {
+      "value_type": "DWORD",
+      "min": 4278190080,
+      "max": 4294967295
+    },
+    "refresh": {
+      "setting": "ImmersiveColorSet",
+      "restart_explorer": false
+    }
+    },
+    {
     "id": "show_extensions",
     "title": "Показывать расширения файлов",
     "category": "explorer",
@@ -301,6 +326,152 @@
     "refresh": {
       "setting": "Control Panel\\Cursors",
       "reload_cursors": true
+    }
+    },
+    {
+    "id": "mouse_primary_button",
+    "title": "Основная кнопка мыши",
+    "category": "system",
+    "group": "mouse",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Control Panel\\Mouse",
+    "name": "SwapMouseButtons",
+    "value_type": "SZ",
+    "value": "0",
+    "customizable": {
+      "value_type": "SZ",
+      "allowed": ["0", "1"]
+    },
+    "refresh": {
+      "setting": "Control Panel\\Mouse",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "mouse_wheel_lines",
+    "title": "Количество строк прокрутки мыши",
+    "category": "system",
+    "group": "mouse",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Control Panel\\Desktop",
+    "name": "WheelScrollLines",
+    "value_type": "SZ",
+    "value": "3",
+    "customizable": {
+      "value_type": "SZ",
+      "allowed": ["1", "3", "5", "10"]
+    },
+    "refresh": {
+      "setting": "Control Panel\\Desktop",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "start_recent_items",
+    "title": "Недавно открытые элементы в меню «Пуск»",
+    "category": "system",
+    "group": "start_menu",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "Start_TrackDocs",
+    "value_type": "DWORD",
+    "value": 1,
+    "customizable": {
+      "value_type": "DWORD",
+      "allowed": [0, 1]
+    },
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "start_track_apps",
+    "title": "Отслеживание часто используемых приложений",
+    "category": "system",
+    "group": "start_menu",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "Start_TrackProgs",
+    "value_type": "DWORD",
+    "value": 1,
+    "customizable": {
+      "value_type": "DWORD",
+      "allowed": [0, 1]
+    },
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": false
+    }
+    },
+    {
+    "id": "start_layout",
+    "title": "Макет меню «Пуск»",
+    "category": "visual",
+    "group": "start_menu",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "name": "Start_Layout",
+    "value_type": "DWORD",
+    "value": 0,
+    "customizable": {
+      "value_type": "DWORD",
+      "allowed": [0, 1, 2]
+    },
+    "refresh": {
+      "setting": "ShellState",
+      "restart_explorer": true
+    }
+    },
+    {
+    "id": "auto_hdr",
+    "title": "Auto HDR",
+    "category": "visual",
+    "group": "display",
+    "requires": [],
+    "conflicts_with": [],
+    "risk": "safe",
+    "requires_admin": false,
+    "type": "registry",
+    "hive": "HKCU",
+    "path": "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+    "name": "DirectXUserGlobalSettings",
+    "registry_view": 32,
+    "value_type": "SZ",
+    "value": "AutoHDREnable=0;",
+    "customizable": {
+      "value_type": "SZ",
+      "min_length": 1,
+      "max_length": 2048
+    },
+    "refresh": {
+      "setting": "DirectXUserGlobalSettings",
+      "restart_explorer": false
     }
     }
 ]

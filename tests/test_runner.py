@@ -1,7 +1,7 @@
 import unittest
 import json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from core.runner import Runner
 from core.shell_refresh import refresh_shell
@@ -95,7 +95,8 @@ class RunnerDependencyTests(unittest.TestCase):
                 "entries": [{"type": "wallpaper", "old_path": "C:\\old.jpg"}]
             },
         ), patch("core.wallpaper.set_wallpaper") as set_wallpaper, \
-                patch("core.runner.shell_refresh.refresh_shell"):
+                patch("core.runner.shell_refresh.refresh_shell"), \
+                patch("core.runner.backup.mark_reverted"):
             runner.revert_plan("wallpaper-plan")
 
         set_wallpaper.assert_called_once_with("C:\\old.jpg")
@@ -172,6 +173,75 @@ class RunnerCustomizationTests(unittest.TestCase):
         )
         refresh.assert_called_once_with([tweak])
 
+    def test_accent_color_custom_value_is_written_as_a_registry_dword(self):
+        accent_color = 0xFF3366CC
+
+        with patch("core.runner.registry.read_value", return_value=(False, None, None)), \
+                patch("core.runner.registry.write_value") as write_value, \
+                patch("core.runner.backup.save_snapshot"), \
+                patch("core.runner.shell_refresh.refresh_shell") as refresh:
+            self.runner.apply_plan(["accent_color"], {"accent_color": accent_color})
+
+        write_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\Windows\\DWM",
+            "AccentColor",
+            "DWORD",
+            accent_color,
+        )
+        refresh.assert_called_once_with([self.runner.tweaks_by_id["accent_color"]])
+
+    def test_mouse_and_start_menu_choices_write_supported_registry_values(self):
+        ids = [
+            "mouse_primary_button",
+            "mouse_wheel_lines",
+            "start_recent_items",
+            "start_track_apps",
+            "start_layout",
+        ]
+        values = {
+            "mouse_primary_button": "1",
+            "mouse_wheel_lines": "5",
+            "start_recent_items": 0,
+            "start_track_apps": 0,
+            "start_layout": 1,
+        }
+
+        with patch("core.runner.registry.read_value", return_value=(False, None, None)), \
+                patch("core.runner.registry.write_value") as write_value, \
+                patch("core.runner.backup.save_snapshot"), \
+                patch("core.runner.shell_refresh.refresh_shell") as refresh:
+            self.runner.apply_plan(ids, values)
+
+        write_value.assert_has_calls([
+            call("HKCU", "Control Panel\\Mouse", "SwapMouseButtons", "SZ", "1"),
+            call("HKCU", "Control Panel\\Desktop", "WheelScrollLines", "SZ", "5"),
+            call(
+                "HKCU",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Start_TrackDocs",
+                "DWORD",
+                0,
+            ),
+            call(
+                "HKCU",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Start_TrackProgs",
+                "DWORD",
+                0,
+            ),
+            call(
+                "HKCU",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Start_Layout",
+                "DWORD",
+                1,
+            ),
+        ])
+        refresh.assert_called_once_with([
+            self.runner.tweaks_by_id[tweak_id] for tweak_id in ids
+        ])
+
     def test_custom_values_reject_invalid_or_unselected_values_before_writing(self):
         with patch("core.runner.registry.write_value") as write_value:
             with self.assertRaisesRegex(ValueError, "out of range"):
@@ -183,6 +253,57 @@ class RunnerCustomizationTests(unittest.TestCase):
                 )
 
         write_value.assert_not_called()
+
+    def test_mouse_wheel_rejects_unavailable_line_counts(self):
+        with patch("core.runner.registry.write_value") as write_value:
+            with self.assertRaisesRegex(ValueError, "Invalid value"):
+                self.runner.apply_plan(
+                    ["mouse_wheel_lines"],
+                    {"mouse_wheel_lines": "2"},
+                )
+
+        write_value.assert_not_called()
+
+    def test_auto_hdr_uses_and_backups_the_32_bit_registry_view(self):
+        tweak = self.runner.tweaks_by_id["auto_hdr"]
+        value = "AutoHDREnable=1;SwapEffectUpgradeEnable=1;"
+
+        with patch("core.runner.registry.read_value", return_value=(False, None, None)), \
+                patch("core.runner.registry.write_value") as write_value, \
+                patch("core.runner.backup.save_snapshot") as save_snapshot, \
+                patch("core.runner.shell_refresh.refresh_shell"):
+            self.runner.apply_plan(["auto_hdr"], {"auto_hdr": value})
+
+        write_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+            "DirectXUserGlobalSettings",
+            "SZ",
+            value,
+            view=32,
+        )
+        entries = save_snapshot.call_args.args[1]
+        self.assertEqual(entries[0]["registry_view"], 32)
+        self.assertEqual(entries[0]["old_value"], None)
+        self.assertEqual(tweak["registry_view"], 32)
+
+        with patch(
+            "core.runner.backup.load_snapshot",
+            return_value={"entries": entries},
+        ), patch(
+            "core.runner.registry.read_value",
+            return_value=(True, value, 1),
+        ), patch("core.runner.registry.delete_value") as delete_value, \
+                patch("core.runner.shell_refresh.refresh_shell"), \
+                patch("core.runner.backup.mark_reverted"):
+            self.runner.revert_plan("auto-hdr-plan")
+
+        delete_value.assert_called_once_with(
+            "HKCU",
+            "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+            "DirectXUserGlobalSettings",
+            view=32,
+        )
 
 
 class ShellRefreshTests(unittest.TestCase):
