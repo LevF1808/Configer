@@ -132,6 +132,28 @@ class WizardFlowTests(unittest.TestCase):
         self.assertIn("populateSectionNavigation", app_js)
         self.assertIn("reset_live_settings", app_js)
 
+    def test_ai_page_supports_local_models_review_apply_and_progress_animation(self):
+        html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+        styles = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+        for element_id in (
+            "ai-model",
+            "ai-refresh-models",
+            "chat-message",
+            "ai-generate",
+            "ai-progress",
+            "ai-recommendation",
+            "ai-apply",
+            "ai-result",
+        ):
+            self.assertIn(f'id="{element_id}"', html)
+        self.assertIn("get_ai_options", app_js)
+        self.assertIn("recommend_ai_settings", app_js)
+        self.assertIn("apply_ai_recommendation", app_js)
+        self.assertIn("ai-spin", styles)
+        self.assertIn("prefers-reduced-motion: reduce", styles)
+
     def test_page_navigation_targets_existing_adjacent_steps(self):
         parser = self.parser
         for page_id in parser.page_ids:

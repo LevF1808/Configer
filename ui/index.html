@@ -598,11 +598,38 @@
         <button class="secondary chat-back" data-back="welcome" type="button">
           <span aria-hidden="true">←</span> Назад
         </button>
-        <h1>Что вы хотите изменить?</h1>
-        <p class="description">Подключение ИИ пока не настроено.</p>
-        <label class="chat-field">
-          <textarea id="chat-message" rows="4" aria-label="Ваше сообщение" placeholder="Опишите, что изменить..."></textarea>
+        <h1>Попросить ИИ настроить Windows</h1>
+        <p class="description">Опишите желаемый результат. ИИ предложит только настройки Configer; перед применением вы сможете проверить план.</p>
+        <label class="chat-field" for="ai-model">
+          <span>Локальная модель Ollama</span>
+          <select id="ai-model" disabled aria-label="Выберите модель Ollama"></select>
         </label>
+        <p class="ai-model-status" id="ai-model-status" role="status" aria-live="polite">Проверяем Ollama...</p>
+        <button class="secondary ai-refresh-button" id="ai-refresh-models" type="button" disabled>Обновить список моделей</button>
+        <label class="chat-field">
+          <span>Ваше пожелание</span>
+          <textarea id="chat-message" rows="4" maxlength="2000" aria-label="Ваше сообщение" placeholder="Например: сделай интерфейс темнее и текст удобнее для чтения"></textarea>
+        </label>
+        <button class="primary" id="ai-generate" type="button" disabled>Предложить настройки</button>
+        <div class="ai-progress" id="ai-progress" hidden role="status" aria-live="polite">
+          <span class="ai-spinner" aria-hidden="true"></span>
+          <span id="ai-progress-text"></span>
+        </div>
+        <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
+        <section class="ai-recommendation" id="ai-recommendation" hidden aria-labelledby="ai-recommendation-title">
+          <h2 id="ai-recommendation-title">Проверьте план</h2>
+          <p id="ai-recommendation-summary"></p>
+          <ul class="ai-change-list" id="ai-change-list"></ul>
+          <div class="actions">
+            <button class="secondary" id="ai-discard" type="button">Не применять</button>
+            <button class="primary" id="ai-apply" type="button" disabled>Применить через Configer</button>
+          </div>
+        </section>
+        <section class="ai-result" id="ai-result" hidden aria-live="polite">
+          <h2>Готово</h2>
+          <p id="ai-result-summary"></p>
+          <p class="description" id="ai-result-backup"></p>
+        </section>
       </section>
       <section class="page" data-page="sound-settings" hidden>
         <h1>Настроить звук Windows?</h1>

@@ -979,6 +979,105 @@ button:disabled {
   resize: none;
 }
 
+.ai-model-status,
+.ai-status,
+.ai-result p {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ai-refresh-button {
+  margin: 4px 0 18px;
+}
+
+.ai-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--glass);
+  color: var(--text);
+}
+
+.ai-progress[hidden] {
+  display: none;
+}
+
+.ai-spinner {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent-color);
+  border-radius: 50%;
+  animation: ai-spin 850ms linear infinite;
+}
+
+.ai-progress span:last-child {
+  animation: ai-status-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ai-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ai-status-pulse {
+  50% { opacity: 0.52; }
+}
+
+.ai-recommendation,
+.ai-result {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: 0 12px 32px rgba(20, 28, 48, 0.08);
+}
+
+.ai-recommendation h2,
+.ai-result h2 {
+  margin: 0 0 10px;
+  font-size: 19px;
+}
+
+.ai-recommendation > p,
+.ai-result > p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.ai-change-list {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-change-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.ai-change-list span:last-child {
+  color: var(--muted);
+  text-align: right;
+}
+
+.page[data-page="chat"].ai-busy .ai-spinner {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-color) 12%, transparent);
+}
+
 code {
   color: var(--text);
 }
@@ -2186,5 +2285,10 @@ input[type="range"] {
   .mouse-speed-pointer {
     animation: none;
     left: 50%;
+  }
+
+  .ai-spinner,
+  .ai-progress span:last-child {
+    animation: none;
   }
 }

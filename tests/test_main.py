@@ -5,10 +5,142 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 from core import registry
-from main import SettingsApi, open_window
+from main import SettingsApi, load_runner, open_window
 
 
 class SettingsApiTests(unittest.TestCase):
+    def test_ai_models_are_local_and_offer_three_capability_levels(self):
+        api = SettingsApi(load_runner())
+
+        with patch("main.ollama.list_models", return_value=["qwen2.5:7b"]):
+            options = api.get_ai_options()
+
+        self.assertTrue(options["available"])
+        self.assertEqual(
+            [profile["model"] for profile in options["profiles"]],
+            ["qwen2.5:3b", "qwen2.5:7b", "qwen2.5:14b"],
+        )
+        self.assertEqual(options["installed_models"], ["qwen2.5:7b"])
+
+    def test_ai_recommendation_rejects_settings_outside_the_allowlist(self):
+        api = SettingsApi(load_runner())
+
+        with patch(
+            "main.ollama.recommend_settings",
+            return_value={
+                "tweak_ids": ["custom_cursor"],
+                "custom_values": {"custom_cursor": "C:\\bad.cur"},
+                "summary": "Изменить курсор.",
+            },
+        ):
+            with self.assertRaisesRegex(ValueError, "недоступную"):
+                api.recommend_ai_settings("Поменяй курсор", "smart")
+
+    def test_ai_recommendation_rejects_values_not_supported_by_configer(self):
+        api = SettingsApi(load_runner())
+
+        with patch(
+            "main.ollama.recommend_settings",
+            return_value={
+                "tweak_ids": ["text_scale"],
+                "custom_values": {"text_scale": 123},
+                "summary": "Увеличить текст.",
+            },
+        ):
+            with self.assertRaisesRegex(ValueError, "out of range"):
+                api.recommend_ai_settings("Увеличь текст", "balanced")
+
+    def test_ai_hides_and_rejects_windows_11_only_settings_on_windows_10(self):
+        api = SettingsApi(load_runner())
+        with patch.object(
+            api,
+            "get_windows_version",
+            return_value={
+                "name": "Windows 10",
+                "build": 19045,
+                "supports_windows_11_features": False,
+            },
+        ), patch(
+            "main.ollama.recommend_settings",
+            return_value={
+                "tweak_ids": ["taskbar_alignment"],
+                "custom_values": {"taskbar_alignment": 0},
+                "summary": "Переместить панель задач влево.",
+            },
+        ) as recommend:
+            with self.assertRaisesRegex(ValueError, "недоступную"):
+                api.recommend_ai_settings("Панель задач слева", "balanced")
+
+        available_ids = {
+            setting["id"] for setting in recommend.call_args.args[2]
+        }
+        self.assertNotIn("taskbar_alignment", available_ids)
+
+    def test_ai_recommendation_validates_custom_values_and_returns_preview(self):
+        api = SettingsApi(load_runner())
+
+        with patch(
+            "main.ollama.recommend_settings",
+            return_value={
+                "tweak_ids": ["text_scale", "show_extensions"],
+                "custom_values": {"text_scale": 125},
+                "summary": "Увеличить текст и показывать расширения.",
+            },
+        ) as recommend:
+            result = api.recommend_ai_settings("Сделай текст крупнее", "balanced")
+
+        prompt_settings = recommend.call_args.args[2]
+        text_scale = next(
+            setting for setting in prompt_settings if setting["id"] == "text_scale"
+        )
+        self.assertEqual(
+            (text_scale["minimum"], text_scale["maximum"], text_scale["step"]),
+            (100, 225, 5),
+        )
+        self.assertEqual(result["tweak_ids"], ["text_scale", "show_extensions"])
+        self.assertEqual(result["changes"][0]["value"], "125")
+
+    def test_ai_apply_keeps_existing_live_settings_and_returns_summary(self):
+        api = SettingsApi(load_runner())
+        api._live_plans["text_scale"] = {
+            "state": ("text_scale", 150),
+            "plan_id": "existing-plan",
+        }
+        api._live_plan_order.append("text_scale")
+        recommendation = {
+            "tweak_ids": ["dark_theme"],
+            "custom_values": {},
+            "summary": "Включить тёмную тему.",
+        }
+        expected = {
+            "plan_ids": ["existing-plan", "new-plan"],
+            "message": "Применено",
+        }
+
+        with patch.object(api, "apply_live_settings", return_value=expected) as apply:
+            result = api.apply_ai_recommendation(recommendation)
+
+        apply.assert_called_once_with(
+            ["text_scale", "dark_theme"],
+            wallpaper_path=None,
+            custom_values={"text_scale": 150},
+        )
+        self.assertIn("Кратко: Включить тёмную тему.", result["summary"])
+        self.assertEqual(result["plan_ids"], ["existing-plan", "new-plan"])
+
+    def test_ai_apply_rejects_a_malicious_or_malformed_plan(self):
+        api = SettingsApi(load_runner())
+
+        with patch.object(api, "apply_live_settings") as apply:
+            with self.assertRaisesRegex(ValueError, "недоступную"):
+                api.apply_ai_recommendation({
+                    "tweak_ids": ["wallpaper"],
+                    "custom_values": {},
+                    "summary": "Поменять обои.",
+                })
+
+        apply.assert_not_called()
+
     def test_windows_theme_uses_the_app_theme_setting(self):
         api = SettingsApi(Mock())
 
@@ -387,7 +519,7 @@ class SettingsApiTests(unittest.TestCase):
 
         options = webview.create_window.call_args.kwargs
         self.assertTrue(options["resizable"])
-        self.assertEqual(options["height"], 800)
+        self.assertEqual(options["height"], 950)
         self.assertEqual(options["min_size"], (800, 660))
         webview.start.assert_called_once()
 

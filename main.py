@@ -5,6 +5,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from ai import ollama
 from core import backup, explorer, registry, wallpaper
 from core.runner import Runner
 
@@ -38,6 +39,59 @@ UI_PAGES = {
     "equalizer",
     "summary",
     "chat",
+}
+AI_SETTING_DESCRIPTIONS = {
+    "dark_theme": "Тёмная тема Windows и приложений",
+    "light_theme": "Светлая тема Windows и приложений",
+    "show_extensions": "Показывать расширения файлов",
+    "show_hidden_files": "Показывать скрытые файлы (не системные)",
+    "clipboard_history": "Включить историю буфера обмена Win+V",
+    "explorer_this_pc": "Открывать Проводник в разделе «Этот компьютер»",
+    "text_scale": "Масштаб текста Windows",
+    "cursor_size": "Размер указателя мыши",
+    "mouse_speed": "Скорость указателя мыши",
+    "taskbar_alignment": "Выравнивание панели задач Windows 11",
+    "taskbar_search": "Отображение поиска на панели задач",
+    "mouse_primary_button": "Основная кнопка мыши",
+    "mouse_wheel_lines": "Число строк прокрутки за шаг колёсика",
+    "start_recent_items": "Показывать недавние элементы в меню «Пуск»",
+    "start_track_apps": "Показывать часто используемые приложения",
+    "start_layout": "Макет меню «Пуск»",
+}
+AI_WINDOWS_11_ONLY_SETTINGS = {"taskbar_alignment", "start_layout"}
+AI_VALUE_LABELS = {
+    "dark_theme": {"0": "Тёмная"},
+    "dark_system_theme": {"0": "Тёмная"},
+    "light_theme": {"1": "Светлая"},
+    "light_system_theme": {"1": "Светлая"},
+    "show_extensions": {"0": "Показывать", "1": "Скрыть"},
+    "show_hidden_files": {"0": "Скрыть", "1": "Показывать"},
+    "clipboard_history": {"0": "Выключена", "1": "Включена"},
+    "explorer_this_pc": {"1": "Этот компьютер", "2": "Быстрый доступ"},
+    "mouse_speed": {
+        str(number): f"{number}/20"
+        for number in range(1, 21)
+    },
+    "mouse_primary_button": {"0": "Левая", "1": "Правая"},
+    "mouse_wheel_lines": {
+        "1": "1 строка",
+        "3": "3 строки",
+        "5": "5 строк",
+        "10": "10 строк",
+    },
+    "taskbar_alignment": {"0": "Слева", "1": "По центру"},
+    "taskbar_search": {
+        "0": "Скрыть",
+        "1": "Только значок",
+        "2": "Строка поиска",
+    },
+    "start_recent_items": {"0": "Скрыть", "1": "Показывать"},
+    "start_track_apps": {"0": "Скрыть", "1": "Показывать"},
+    "start_layout": {
+        "0": "По умолчанию",
+        "1": "Больше закреплённых",
+        "2": "Больше рекомендаций",
+    },
 }
 
 
@@ -298,6 +352,199 @@ class SettingsApi:
             "plan_ids": plan_ids,
             "message": message,
         }
+
+    def get_ai_options(self):
+        profiles = [
+            {
+                "id": profile_id,
+                "label": profile["label"],
+                "model": profile["model"],
+                "description": profile["description"],
+            }
+            for profile_id, profile in ollama.MODEL_PROFILES.items()
+        ]
+        try:
+            installed_models = ollama.list_models()
+        except ollama.OllamaError as exc:
+            return {
+                "available": False,
+                "message": str(exc),
+                "profiles": profiles,
+                "installed_models": [],
+            }
+        return {
+            "available": True,
+            "message": "Ollama подключён. Модели работают локально на этом компьютере.",
+            "profiles": profiles,
+            "installed_models": installed_models,
+        }
+
+    def recommend_ai_settings(self, user_request, profile_id):
+        settings = self._ai_settings_catalog()
+        recommendation = ollama.recommend_settings(
+            user_request,
+            profile_id,
+            settings,
+        )
+        tweak_ids, custom_values, resolved_ids, summary = (
+            self._validate_ai_recommendation(recommendation)
+        )
+        return {
+            "tweak_ids": tweak_ids,
+            "custom_values": custom_values,
+            "summary": summary,
+            "changes": self._describe_ai_changes(resolved_ids, custom_values),
+        }
+
+    def apply_ai_recommendation(self, recommendation):
+        tweak_ids, custom_values, resolved_ids, summary = (
+            self._validate_ai_recommendation(recommendation)
+        )
+        if not tweak_ids:
+            raise ValueError("В плане нет настроек для применения")
+
+        desired_keys = {
+            "windows_theme" if tweak_id in {"dark_theme", "light_theme"} else tweak_id
+            for tweak_id in tweak_ids
+        }
+        desired_states = {
+            key: live_plan["state"]
+            for key, live_plan in self._live_plans.items()
+            if key not in desired_keys
+        }
+        for tweak_id in tweak_ids:
+            key = "windows_theme" if tweak_id in {"dark_theme", "light_theme"} else tweak_id
+            value = custom_values.get(tweak_id, _NO_CUSTOM_VALUE)
+            desired_states[key] = (tweak_id, value)
+
+        merged_tweak_ids = []
+        merged_values = {}
+        wallpaper_path = None
+        for key, (tweak_id, value) in desired_states.items():
+            if key == "wallpaper":
+                wallpaper_path = value
+                continue
+            merged_tweak_ids.append(tweak_id)
+            if value is not _NO_CUSTOM_VALUE:
+                merged_values[tweak_id] = value
+
+        result = self.apply_live_settings(
+            merged_tweak_ids,
+            wallpaper_path=wallpaper_path,
+            custom_values=merged_values,
+        )
+        changes = self._describe_ai_changes(resolved_ids, custom_values)
+        changed_labels = ", ".join(
+            f"{change['label']} — {change['value']}" for change in changes
+        )
+        applied_summary = (
+            f"Изменено: {changed_labels}. Кратко: {summary}"
+            if changed_labels
+            else f"Изменения не применялись. Кратко: {summary}"
+        )
+        return {
+            "message": result["message"],
+            "summary": applied_summary,
+            "plan_ids": result["plan_ids"],
+            "changes": changes,
+        }
+
+    def _ai_settings_catalog(self):
+        result = []
+        supports_windows_11 = self.get_windows_version()[
+            "supports_windows_11_features"
+        ]
+        for tweak_id, description in AI_SETTING_DESCRIPTIONS.items():
+            if (
+                tweak_id in AI_WINDOWS_11_ONLY_SETTINGS
+                and not supports_windows_11
+            ):
+                continue
+            tweak = self.runner.tweaks_by_id.get(tweak_id)
+            if tweak is None:
+                continue
+            setting = {
+                "id": tweak_id,
+                "label": self.titles.get(tweak_id, tweak["title"]),
+                "description": description,
+                "default_value": tweak["value"],
+            }
+            options = tweak.get("customizable")
+            if options:
+                if "allowed" in options:
+                    setting["allowed_values"] = options["allowed"]
+                elif options.get("value_type") == "DWORD":
+                    setting["minimum"] = options["min"]
+                    setting["maximum"] = options["max"]
+                    setting["step"] = options.get("step", 1)
+                else:
+                    raise ValueError(
+                        f"Настройка {tweak_id} не поддерживает безопасный режим ИИ"
+                    )
+            result.append(setting)
+        return result
+
+    def _validate_ai_recommendation(self, recommendation):
+        if not isinstance(recommendation, dict) or set(recommendation) != {
+            "tweak_ids",
+            "custom_values",
+            "summary",
+        }:
+            raise ValueError("ИИ вернул план неверного формата")
+        tweak_ids = recommendation["tweak_ids"]
+        custom_values = recommendation["custom_values"]
+        summary = recommendation["summary"]
+        if (
+            not isinstance(tweak_ids, list)
+            or len(tweak_ids) > ollama.MAX_RECOMMENDED_SETTINGS
+            or any(not isinstance(tweak_id, str) for tweak_id in tweak_ids)
+            or len(set(tweak_ids)) != len(tweak_ids)
+        ):
+            raise ValueError("ИИ вернул недопустимый список настроек")
+        if not isinstance(custom_values, dict):
+            raise ValueError("ИИ вернул недопустимые значения настроек")
+        if not isinstance(summary, str) or not summary.strip() or len(summary) > 300:
+            raise ValueError("ИИ не вернул краткое описание плана")
+        allowed_ids = set(AI_SETTING_DESCRIPTIONS)
+        if not self.get_windows_version()["supports_windows_11_features"]:
+            allowed_ids -= AI_WINDOWS_11_ONLY_SETTINGS
+        if any(tweak_id not in allowed_ids for tweak_id in tweak_ids):
+            raise ValueError("ИИ предложил настройку, недоступную в безопасном режиме")
+        if set(custom_values) - set(tweak_ids):
+            raise ValueError("ИИ указал значения для невыбранных настроек")
+
+        resolved_ids = self.runner.resolve_plan(tweak_ids)
+        self.runner._validated_values(resolved_ids, custom_values)
+        targets = {}
+        for tweak_id in resolved_ids:
+            tweak = self.runner.tweaks_by_id[tweak_id]
+            value = custom_values.get(tweak_id, tweak["value"])
+            target = (
+                tweak["hive"],
+                tweak["path"],
+                tweak["name"],
+                tweak.get("registry_view"),
+            )
+            if target in targets and targets[target] != value:
+                raise ValueError("ИИ предложил противоречащие друг другу настройки")
+            targets[target] = value
+        return tweak_ids, custom_values, resolved_ids, summary.strip()
+
+    def _describe_ai_changes(self, tweak_ids, custom_values):
+        changes = []
+        for tweak_id in tweak_ids:
+            tweak = self.runner.tweaks_by_id[tweak_id]
+            value = custom_values.get(tweak_id, tweak["value"])
+            labels = AI_VALUE_LABELS.get(tweak_id, {})
+            value_label = labels.get(str(value), str(value))
+            changes.append(
+                {
+                    "id": tweak_id,
+                    "label": self.titles.get(tweak_id, tweak["title"]),
+                    "value": value_label,
+                }
+            )
+        return changes
 
     def _remember_live_plan(self, key, state, plan_id):
         self._live_plans[key] = {"state": state, "plan_id": plan_id}
