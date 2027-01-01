@@ -360,24 +360,60 @@ class SettingsApi:
                 "label": profile["label"],
                 "model": profile["model"],
                 "description": profile["description"],
+                "size": profile["size"],
             }
             for profile_id, profile in ollama.MODEL_PROFILES.items()
         ]
         try:
             installed_models = ollama.list_models()
         except ollama.OllamaError as exc:
+            if ollama.start_server():
+                try:
+                    installed_models = ollama.list_models()
+                except ollama.OllamaError as retry_exc:
+                    exc = retry_exc
+                else:
+                    return {
+                        "available": True,
+                        "message": "Ollama подключён. Модели работают локально на этом компьютере.",
+                        "profiles": profiles,
+                        "installed_models": installed_models,
+                        "ollama_installed": ollama.ollama_installed(),
+                    }
             return {
                 "available": False,
-                "message": str(exc),
+                "message": (
+                    "Ollama не найден. Установите его, чтобы запустить локальный ИИ."
+                    if not ollama.ollama_installed()
+                    else str(exc)
+                ),
                 "profiles": profiles,
                 "installed_models": [],
+                "ollama_installed": ollama.ollama_installed(),
             }
         return {
             "available": True,
             "message": "Ollama подключён. Модели работают локально на этом компьютере.",
             "profiles": profiles,
             "installed_models": installed_models,
+            "ollama_installed": ollama.ollama_installed(),
         }
+
+    @staticmethod
+    def install_ollama():
+        return ollama.start_ollama_install()
+
+    @staticmethod
+    def get_ollama_install_status():
+        return ollama.get_ollama_install_status()
+
+    @staticmethod
+    def download_ai_model(profile_id):
+        return ollama.start_model_download(profile_id)
+
+    @staticmethod
+    def get_ai_model_download_status():
+        return ollama.get_model_download_status()
 
     def recommend_ai_settings(self, user_request, profile_id):
         settings = self._ai_settings_catalog()

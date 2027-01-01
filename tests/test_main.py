@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+from ai import ollama
 from core import registry
 from main import SettingsApi, load_runner, open_window
 
@@ -12,7 +13,10 @@ class SettingsApiTests(unittest.TestCase):
     def test_ai_models_are_local_and_offer_three_capability_levels(self):
         api = SettingsApi(load_runner())
 
-        with patch("main.ollama.list_models", return_value=["qwen2.5:7b"]):
+        with patch("main.ollama.list_models", return_value=["qwen2.5:7b"]), patch(
+            "main.ollama.ollama_installed",
+            return_value=True,
+        ):
             options = api.get_ai_options()
 
         self.assertTrue(options["available"])
@@ -21,6 +25,42 @@ class SettingsApiTests(unittest.TestCase):
             ["qwen2.5:3b", "qwen2.5:7b", "qwen2.5:14b"],
         )
         self.assertEqual(options["installed_models"], ["qwen2.5:7b"])
+        self.assertIn("size", options["profiles"][0])
+        self.assertTrue(options["ollama_installed"])
+
+    def test_ai_options_start_the_installed_ollama_service_after_connection_failure(self):
+        api = SettingsApi(load_runner())
+        with patch(
+            "main.ollama.list_models",
+            side_effect=[
+                ollama.OllamaError("not running"),
+                ["qwen2.5:3b"],
+            ],
+        ), patch("main.ollama.start_server", return_value=True) as start_server, patch(
+            "main.ollama.ollama_installed",
+            return_value=True,
+        ):
+            options = api.get_ai_options()
+
+        start_server.assert_called_once_with()
+        self.assertTrue(options["available"])
+        self.assertTrue(options["ollama_installed"])
+        self.assertEqual(options["installed_models"], ["qwen2.5:3b"])
+
+    def test_ai_options_offer_installer_when_ollama_is_missing(self):
+        api = SettingsApi(load_runner())
+        with patch(
+            "main.ollama.list_models",
+            side_effect=ollama.OllamaError("not running"),
+        ), patch("main.ollama.start_server", return_value=False), patch(
+            "main.ollama.ollama_installed",
+            return_value=False,
+        ):
+            options = api.get_ai_options()
+
+        self.assertFalse(options["available"])
+        self.assertFalse(options["ollama_installed"])
+        self.assertIn("не найден", options["message"])
 
     def test_ai_recommendation_rejects_settings_outside_the_allowlist(self):
         api = SettingsApi(load_runner())

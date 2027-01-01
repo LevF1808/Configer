@@ -1,6 +1,10 @@
 import json
+import os
+import tempfile
 import unittest
-from unittest.mock import patch
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 from ai import ollama
 from ai.prompts import MODEL_PROFILES, build_system_prompt
@@ -55,6 +59,66 @@ class OllamaTests(unittest.TestCase):
                 )
 
         request.assert_not_called()
+
+    def test_model_download_uses_a_profile_allowlist(self):
+        with patch.object(ollama, "list_models") as list_models:
+            with self.assertRaisesRegex(ValueError, "трёх доступных"):
+                ollama.start_model_download("untrusted-model")
+
+        list_models.assert_not_called()
+
+    def test_model_download_stream_updates_progress_and_finishes(self):
+        payload = (
+            b'{"status":"pulling","completed":25,"total":100}\n'
+            b'{"status":"success"}\n'
+        )
+        response = Mock()
+        response.readline = BytesIO(payload).readline
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        opener = Mock()
+        opener.open.return_value = response
+        with patch.object(ollama, "build_opener", return_value=opener):
+            ollama._pull_model("qwen2.5:7b")
+
+        status = ollama.get_model_download_status()
+        self.assertEqual(status["phase"], "completed")
+        self.assertEqual(status["percent"], 100)
+        self.assertEqual(status["model"], "qwen2.5:7b")
+
+    def test_model_download_requires_server_success_confirmation(self):
+        response = Mock()
+        response.readline = BytesIO(b'{"status":"pulling"}\n').readline
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        opener = Mock()
+        opener.open.return_value = response
+        with patch.object(ollama, "build_opener", return_value=opener):
+            ollama._pull_model("qwen2.5:3b")
+
+        status = ollama.get_model_download_status()
+        self.assertEqual(status["phase"], "error")
+        self.assertIn("без подтверждения", status["error"])
+
+    def test_ollama_installer_download_launches_the_saved_official_setup(self):
+        response = Mock()
+        response.read = BytesIO(b"setup").read
+        response.headers = {"Content-Length": "5"}
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        with tempfile.TemporaryDirectory() as app_data, patch.dict(
+            os.environ,
+            {"LOCALAPPDATA": app_data},
+        ), patch.object(ollama, "urlopen", return_value=response), patch.object(
+            ollama.subprocess,
+            "Popen",
+        ) as launch:
+            ollama._download_ollama_installer()
+            installer = Path(app_data) / "Configer" / "downloads" / "OllamaSetup.exe"
+            self.assertEqual(installer.read_bytes(), b"setup")
+
+        launch.assert_called_once()
+        self.assertEqual(ollama.get_ollama_install_status()["phase"], "installer_started")
 
     def test_http_redirects_are_rejected_to_keep_prompts_on_loopback(self):
         from urllib.request import Request

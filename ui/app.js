@@ -37,6 +37,10 @@ const openSectionButton = document.getElementById("open-section-button");
 const windowsVersionInfoElement = document.getElementById("windows-version-info");
 const aiModelSelect = document.getElementById("ai-model");
 const aiModelStatus = document.getElementById("ai-model-status");
+const aiInstallOllamaButton = document.getElementById("ai-install-ollama");
+const aiInstallProgress = document.getElementById("ai-install-progress");
+const aiDownloadModelButton = document.getElementById("ai-download-model");
+const aiModelDownloadProgress = document.getElementById("ai-model-download-progress");
 const aiRefreshModelsButton = document.getElementById("ai-refresh-models");
 const aiMessageInput = document.getElementById("chat-message");
 const aiGenerateButton = document.getElementById("ai-generate");
@@ -51,6 +55,11 @@ const aiDiscardButton = document.getElementById("ai-discard");
 const aiResult = document.getElementById("ai-result");
 const aiResultSummary = document.getElementById("ai-result-summary");
 const aiResultBackup = document.getElementById("ai-result-backup");
+const aiSummaryResult = document.getElementById("ai-summary-result");
+const aiSummaryDismissButton = document.getElementById("ai-summary-dismiss");
+const aiSummaryResultSummary = document.getElementById("ai-summary-result-summary");
+const aiSummaryChangeList = document.getElementById("ai-summary-change-list");
+const aiSummaryResultBackup = document.getElementById("ai-summary-result-backup");
 const allWizardSteps = [
   "theme",
   "accent-color",
@@ -246,8 +255,12 @@ let interfaceLanguage = "ru";
 let aiProfiles = [];
 let aiInstalledModels = [];
 let aiOllamaAvailable = false;
+let aiOllamaInstalled = false;
 let aiOptionsLoaded = false;
+let aiOptionsResolved = false;
 let aiBusy = false;
+let aiDownloading = false;
+let aiInstalling = false;
 let aiRecommendation = null;
 let aiProgressTimer = null;
 
@@ -444,9 +457,20 @@ const translations = new Map(Object.entries({
   "Попросить ИИ настроить Windows": "Ask AI to configure Windows",
   "Опишите желаемый результат. ИИ предложит только настройки Configer; перед применением вы сможете проверить план.": "Describe the result you want. AI will suggest only Configer settings, and you can review the plan before applying it.",
   "Локальная модель Ollama": "Local Ollama model",
+  "Выберите модель ИИ": "Choose an AI model",
   "Выберите модель Ollama": "Choose an Ollama model",
   "Проверяем Ollama...": "Checking Ollama...",
   "Обновить список моделей": "Refresh model list",
+  "Скачать модель": "Download model",
+  "Скачать и установить Ollama": "Download and install Ollama",
+  "Скачать выбранную модель": "Download selected model",
+  "Отправить запрос ИИ": "Send AI request",
+  "Установка Ollama...": "Installing Ollama...",
+  "Установщик Ollama запущен. Завершите установку, затем нажмите «Обновить список моделей».": "The Ollama installer has started. Finish installation, then refresh the model list.",
+  "Ollama не найден. Установите его, чтобы запустить локальный ИИ.": "Ollama was not found. Install it to use local AI.",
+  "Модель скачана и готова к запуску": "Model downloaded and ready",
+  "Скачивание модели завершилось ошибкой": "Model download failed",
+  "Скачивание установщика Ollama завершилось ошибкой": "Ollama installer download failed",
   "Ваше пожелание": "Your request",
   "Например: сделай интерфейс темнее и текст удобнее для чтения": "For example: make the interface darker and text easier to read",
   "Предложить настройки": "Suggest settings",
@@ -461,6 +485,9 @@ const translations = new Map(Object.entries({
   "Хороший баланс скорости и качества": "Good balance of speed and quality",
   "Самая подробная модель, работает медленнее": "Most capable model; slower",
   "Ollama подключён. Модели работают локально на этом компьютере.": "Ollama is connected. Models run locally on this computer.",
+  "около 2 ГБ": "about 2 GB",
+  "около 5 ГБ": "about 5 GB",
+  "около 9 ГБ": "about 9 GB",
   "План готов. Проверьте его перед применением.": "Plan is ready. Review it before applying.",
   "В плане нет настроек для применения.": "There are no settings in this plan to apply.",
   "Настройки не применялись.": "No settings were applied.",
@@ -529,6 +556,8 @@ const translations = new Map(Object.entries({
   "Все параметры оставлены по умолчанию.": "All settings were left at their defaults.",
   "Применение настроек...": "Applying settings...",
   "Настройка завершена!": "Setup complete!",
+  "План ИИ применён": "AI plan applied",
+  "Скрыть сводку ИИ": "Dismiss AI summary",
   "Все выбранные настройки успешно применены.": "All selected settings were applied successfully.",
   "Не удалось воспроизвести звук: ": "Could not play audio: ",
   "Не удалось сохранить страницу: ": "Could not save page: ",
@@ -577,6 +606,8 @@ function translatedPhrase(text) {
     [/^Не удалось проверить резервные копии: /, "Could not check backups: "],
     [/^Настройки применены, но не удалось проверить резервные копии: /, "Settings were applied, but backups could not be checked: "],
     [/^Ошибка интерфейса: /, "Interface error: "],
+    [/^Скачивание модели завершилось ошибкой: /, "Model download failed: "],
+    [/^Скачивание установщика Ollama завершилось ошибкой: /, "Ollama installer download failed: "],
     [/^Неизвестный шаг настройки: /, "Unknown setup step: "],
     [/^Выбраны обои: /, "Wallpaper selected: "],
     [/^Выбран курсор: /, "Cursor selected: "],
@@ -587,6 +618,12 @@ function translatedPhrase(text) {
   for (const [pattern, replacement] of dynamicPrefixes) {
     const match = text.match(pattern);
     if (match) return replacement + translatedPhrase(text.slice(match[0].length));
+  }
+  const missingModel = text.match(
+    /^Модель (.+) не установлена \(загрузка (.+)\)\. Нажмите кнопку ниже, чтобы скачать её\.$/,
+  );
+  if (missingModel) {
+    return `Model ${missingModel[1]} is not installed (download: ${translatedPhrase(missingModel[2])}). Use the button below to download it.`;
   }
   if (text.startsWith("Настройки применены. Резервная копия: ")) {
     return text
@@ -804,24 +841,38 @@ function showSectionIntro(title) {
 }
 
 function updateAIModelStatus() {
+  aiModelStatus.hidden = false;
   const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
   if (!profile) {
     aiModelStatus.textContent = aiOllamaAvailable
       ? "Выберите модель Ollama."
-      : "Запустите Ollama, чтобы использовать локальный ИИ.";
+      : aiModelStatus.dataset.connectionMessage
+        || "Установите Ollama, чтобы использовать локальный ИИ.";
     return;
   }
   if (!aiOllamaAvailable) {
     aiModelStatus.textContent = aiModelStatus.dataset.connectionMessage
-      || "Запустите Ollama, чтобы использовать локальный ИИ.";
+      || "Установите Ollama, чтобы использовать локальный ИИ.";
     return;
   }
   if (!aiInstalledModels.includes(profile.model)) {
-    aiModelStatus.textContent = `Модель не установлена. Для загрузки выполните: ollama pull ${profile.model}`;
+    aiModelStatus.textContent =
+      `Модель ${profile.model} не установлена (загрузка ${profile.size}). Нажмите кнопку ниже, чтобы скачать её.`;
     return;
   }
-  aiModelStatus.textContent =
-    `${profile.description}. Ollama работает локально на этом компьютере.`;
+  aiModelStatus.textContent = "";
+  aiModelStatus.hidden = true;
+}
+
+function resizeAIMessageInput() {
+  aiMessageInput.style.height = "auto";
+  const maximumHeight = Number.parseFloat(getComputedStyle(aiMessageInput).maxHeight);
+  const height = Number.isFinite(maximumHeight)
+    ? Math.min(aiMessageInput.scrollHeight, maximumHeight)
+    : aiMessageInput.scrollHeight;
+  aiMessageInput.style.height = `${height}px`;
+  aiMessageInput.style.overflowY =
+    aiMessageInput.scrollHeight > height ? "auto" : "hidden";
 }
 
 function updateAIControls() {
@@ -829,8 +880,8 @@ function updateAIControls() {
   const modelReady = aiOllamaAvailable
     && profile
     && aiInstalledModels.includes(profile.model);
-  aiModelSelect.disabled = !ready || aiBusy || aiProfiles.length === 0;
-  aiRefreshModelsButton.disabled = !ready || aiBusy;
+  aiModelSelect.disabled =
+    !ready || aiBusy || aiDownloading || aiInstalling || aiProfiles.length === 0;
   aiMessageInput.disabled = aiBusy;
   aiGenerateButton.disabled =
     !ready || aiBusy || !modelReady || !aiMessageInput.value.trim();
@@ -838,6 +889,7 @@ function updateAIControls() {
     !ready || aiBusy || !aiRecommendation || !aiRecommendation.tweak_ids.length;
   aiDiscardButton.disabled = aiBusy;
   document.querySelector(".chat-back").disabled = aiBusy;
+  updateAIDownloadControls();
 }
 
 async function loadAIOptions(force = false) {
@@ -850,6 +902,7 @@ async function loadAIOptions(force = false) {
       !Array.isArray(options?.profiles)
       || !Array.isArray(options?.installed_models)
       || typeof options.available !== "boolean"
+      || typeof options.ollama_installed !== "boolean"
     ) {
       throw new Error("Ollama вернул неверные сведения о моделях.");
     }
@@ -858,19 +911,26 @@ async function loadAIOptions(force = false) {
       typeof profile?.id === "string"
       && typeof profile?.model === "string"
       && typeof profile?.label === "string"
+      && typeof profile?.size === "string"
       && typeof profile?.description === "string");
     aiInstalledModels = options.installed_models.filter(
       (model) => typeof model === "string",
     );
     aiOllamaAvailable = options.available;
+    aiOllamaInstalled = options.ollama_installed;
+    aiOptionsResolved = true;
     aiModelStatus.dataset.connectionMessage = options.message || "";
     aiModelSelect.replaceChildren();
     aiProfiles.forEach((profile) => {
       const option = document.createElement("option");
       option.value = profile.id;
-      option.textContent =
-        `${translatedPhrase(profile.label)} — ${profile.model} · `
-        + translatedPhrase(profile.description);
+      const modelDetails = profile.model.match(/^([a-z]+)(\d+(?:\.\d+)?):(\d+)b$/i);
+      const modelName = modelDetails
+        ? `${modelDetails[1].charAt(0).toUpperCase()}${modelDetails[1].slice(1)} `
+          + `${modelDetails[2]} ${modelDetails[3]}B `
+          + `(${modelDetails[3]} млрд параметров)`
+        : profile.model;
+      option.textContent = `${profile.label} · ${modelName} — ${profile.description}`;
       aiModelSelect.append(option);
     });
     if (aiProfiles.some((profile) => profile.id === selectedModel)) {
@@ -881,10 +941,112 @@ async function loadAIOptions(force = false) {
     updateAIModelStatus();
   } catch (error) {
     aiOllamaAvailable = false;
+    aiOptionsResolved = true;
     aiModelStatus.dataset.connectionMessage =
       `Не удалось проверить Ollama: ${error.message || error}`;
     aiModelStatus.textContent = aiModelStatus.dataset.connectionMessage;
   } finally {
+    updateAIControls();
+  }
+}
+
+function updateAIDownloadControls() {
+  const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
+  const modelInstalled = profile && aiInstalledModels.includes(profile.model);
+  aiInstallOllamaButton.hidden =
+    !aiOptionsResolved || aiOllamaInstalled || aiOllamaAvailable;
+  aiInstallOllamaButton.disabled = !ready || aiBusy || aiDownloading || aiInstalling;
+  aiDownloadModelButton.hidden = !aiOllamaAvailable || !profile || modelInstalled;
+  aiDownloadModelButton.textContent = profile
+    ? `${translatedPhrase("Скачать модель")} ${profile.model} (${translatedPhrase(profile.size)})`
+    : translatedPhrase("Скачать выбранную модель");
+  aiDownloadModelButton.disabled =
+    !ready || aiBusy || aiDownloading || aiInstalling || !aiOllamaAvailable;
+  aiRefreshModelsButton.disabled = !ready || aiBusy || aiDownloading || aiInstalling;
+}
+
+async function downloadSelectedAIModel() {
+  const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
+  if (!profile || aiDownloading || aiBusy) return;
+  aiDownloading = true;
+  aiModelDownloadProgress.hidden = false;
+  aiModelDownloadProgress.removeAttribute("value");
+  aiModelStatus.textContent = `Подготавливаем скачивание ${profile.model}...`;
+  updateAIControls();
+  try {
+    await window.pywebview.api.download_ai_model(profile.id);
+    let download;
+    do {
+      download = await window.pywebview.api.get_ai_model_download_status();
+      if (!download || typeof download.phase !== "string") {
+        throw new Error("Ollama вернул неверный статус скачивания модели.");
+      }
+      if (typeof download.percent === "number") {
+        aiModelDownloadProgress.value = download.percent;
+      } else {
+        aiModelDownloadProgress.removeAttribute("value");
+      }
+      aiModelStatus.textContent = download.error
+        ? `${download.status}: ${download.error}`
+        : download.percent === null
+          ? download.status
+          : `${download.status} (${download.percent}%)`;
+      if (download.phase === "error") throw new Error(download.error || download.status);
+      if (download.phase !== "completed") {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      }
+    } while (download.phase !== "completed");
+    await loadAIOptions(true);
+    aiModelStatus.textContent = translatedPhrase("Модель скачана и готова к запуску");
+  } catch (error) {
+    aiModelStatus.textContent =
+      `Скачивание модели завершилось ошибкой: ${error.message || error}`;
+  } finally {
+    aiDownloading = false;
+    aiModelDownloadProgress.hidden = true;
+    updateAIControls();
+  }
+}
+
+async function installOllama() {
+  if (aiInstalling || aiBusy) return;
+  aiInstalling = true;
+  aiInstallProgress.hidden = false;
+  aiInstallProgress.removeAttribute("value");
+  aiModelStatus.textContent = translatedPhrase("Установка Ollama...");
+  updateAIControls();
+  try {
+    await window.pywebview.api.install_ollama();
+    let installation;
+    do {
+      installation = await window.pywebview.api.get_ollama_install_status();
+      if (!installation || typeof installation.phase !== "string") {
+        throw new Error("Ollama вернул неверный статус установки.");
+      }
+      if (typeof installation.percent === "number") {
+        aiInstallProgress.value = installation.percent;
+      } else {
+        aiInstallProgress.removeAttribute("value");
+      }
+      if (installation.phase === "error") {
+        throw new Error(installation.error || installation.status);
+      }
+      if (installation.phase === "installer_started") break;
+      aiModelStatus.textContent = installation.percent === null
+        ? installation.status
+        : `${installation.status} (${installation.percent}%)`;
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    } while (true);
+    aiModelStatus.textContent = translatedPhrase(
+      "Установщик Ollama запущен. Завершите установку, затем нажмите «Обновить список моделей».",
+    );
+    aiOllamaInstalled = true;
+  } catch (error) {
+    aiModelStatus.textContent =
+      `Скачивание установщика Ollama завершилось ошибкой: ${error.message || error}`;
+  } finally {
+    aiInstalling = false;
+    aiInstallProgress.hidden = true;
     updateAIControls();
   }
 }
@@ -919,6 +1081,23 @@ function endAIProgress() {
   document.querySelector('[data-page="chat"]').classList.remove("ai-busy");
 }
 
+function resetAIChat() {
+  endAIProgress();
+  aiMessageInput.value = "";
+  resizeAIMessageInput();
+  aiStatus.textContent = "";
+  aiProgressText.textContent = "";
+  aiRecommendation = null;
+  aiRecommendationSummary.textContent = "";
+  aiChangeList.replaceChildren();
+  aiRecommendationPanel.hidden = true;
+  aiResultSummary.textContent = "";
+  aiResultBackup.textContent = "";
+  aiResult.hidden = true;
+  updateAIModelStatus();
+  updateAIControls();
+}
+
 function renderAIRecommendation(recommendation) {
   aiRecommendationSummary.textContent = recommendation.summary;
   aiChangeList.replaceChildren();
@@ -938,6 +1117,25 @@ function renderAIRecommendation(recommendation) {
   }
   aiRecommendationPanel.hidden = false;
   translateTree(aiRecommendationPanel);
+}
+
+function renderAISummaryResult(result) {
+  aiSummaryResultSummary.textContent = result.summary;
+  aiSummaryResultBackup.textContent = result.plan_ids.length
+    ? `Резервная копия: ${result.plan_ids.join(", ")}`
+    : "Новых изменений не было.";
+  aiSummaryChangeList.replaceChildren();
+  result.changes.forEach((change) => {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    const value = document.createElement("span");
+    label.textContent = change.label;
+    value.textContent = change.value;
+    item.append(label, value);
+    aiSummaryChangeList.append(item);
+  });
+  aiSummaryResult.hidden = false;
+  translateTree(aiSummaryResult);
 }
 
 async function generateAIRecommendation() {
@@ -1011,16 +1209,31 @@ async function applyAIRecommendation() {
       custom_values: aiRecommendation.custom_values,
       summary: aiRecommendation.summary,
     });
-    if (typeof result?.summary !== "string" || !Array.isArray(result.plan_ids)) {
+    if (
+      typeof result?.summary !== "string"
+      || !Array.isArray(result.plan_ids)
+      || !result.plan_ids.every((planId) => typeof planId === "string")
+      || !Array.isArray(result.changes)
+      || !result.changes.every((change) =>
+        typeof change?.label === "string" && typeof change?.value === "string")
+    ) {
       throw new Error("Configer вернул неверный результат применения.");
     }
+    currentLivePlanIds = [...result.plan_ids];
     aiResultSummary.textContent = result.summary;
     aiResultBackup.textContent = result.plan_ids.length
       ? `Резервная копия: ${result.plan_ids.join(", ")}`
       : "Новых изменений не было.";
     aiResult.hidden = false;
+    renderAISummaryResult(result);
     aiRecommendation = null;
-    aiStatus.textContent = "Настройки применены через Configer.";
+    showPage("summary");
+    try {
+      await updateRollbackButton();
+    } catch (error) {
+      status.textContent =
+        `Не удалось проверить резервные копии: ${error.message || error}`;
+    }
   } catch (error) {
     aiStatus.textContent = `Не удалось применить план: ${error.message || error}`;
   } finally {
@@ -1051,6 +1264,9 @@ function showPage(name, persist = true, direction = 1) {
   const previousSection = previousPage
     ? wizardSections[previousPage.dataset.page]
     : null;
+  if (previousPage?.dataset.page === "chat" && name !== "chat") {
+    resetAIChat();
+  }
   if (name === "chat" && previousPage) {
     document.querySelector(".chat-back").dataset.back =
       previousPage.dataset.page;
@@ -1726,7 +1942,21 @@ document.querySelectorAll("[data-next]").forEach((button) => {
   });
 });
 
-aiMessageInput.addEventListener("input", updateAIControls);
+document.addEventListener("pointerdown", () => {
+  document.documentElement.dataset.inputMode = "pointer";
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Tab") {
+    document.documentElement.dataset.inputMode = "keyboard";
+  }
+});
+
+aiMessageInput.addEventListener("input", () => {
+  resizeAIMessageInput();
+  updateAIControls();
+});
+aiInstallOllamaButton.addEventListener("click", installOllama);
+aiDownloadModelButton.addEventListener("click", downloadSelectedAIModel);
 aiModelSelect.addEventListener("change", () => {
   updateAIModelStatus();
   updateAIControls();
@@ -1734,6 +1964,9 @@ aiModelSelect.addEventListener("change", () => {
 aiRefreshModelsButton.addEventListener("click", () => loadAIOptions(true));
 aiGenerateButton.addEventListener("click", generateAIRecommendation);
 aiApplyButton.addEventListener("click", applyAIRecommendation);
+aiSummaryDismissButton.addEventListener("click", () => {
+  aiSummaryResult.hidden = true;
+});
 aiDiscardButton.addEventListener("click", () => {
   aiRecommendation = null;
   aiRecommendationPanel.hidden = true;
@@ -1993,6 +2226,7 @@ brightnessPreviewLevel.addEventListener("input", updateVisualPreviews);
 
 window.addEventListener("pywebviewready", async () => {
   ready = true;
+  resizeAIMessageInput();
   updateAIControls();
   renderSummary();
   const startupErrors = [];

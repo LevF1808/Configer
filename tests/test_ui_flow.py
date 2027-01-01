@@ -138,8 +138,12 @@ class WizardFlowTests(unittest.TestCase):
         styles = (UI_DIR / "styles.css").read_text(encoding="utf-8")
 
         for element_id in (
+            "ai-summary-result",
             "ai-model",
             "ai-refresh-models",
+            "ai-install-ollama",
+            "ai-download-model",
+            "ai-model-download-progress",
             "chat-message",
             "ai-generate",
             "ai-progress",
@@ -149,9 +153,21 @@ class WizardFlowTests(unittest.TestCase):
         ):
             self.assertIn(f'id="{element_id}"', html)
         self.assertIn("get_ai_options", app_js)
+        self.assertIn("install_ollama", app_js)
+        self.assertIn("download_ai_model", app_js)
+        self.assertIn("get_ai_model_download_status", app_js)
+        self.assertIn("resizeAIMessageInput", app_js)
+        self.assertIn('class="ai-composer"', html)
+        self.assertIn('class="ai-model-picker"', html)
+        self.assertIn("ai-model-refresh", html)
+        self.assertIn("ai-send-button", html)
         self.assertIn("recommend_ai_settings", app_js)
         self.assertIn("apply_ai_recommendation", app_js)
+        apply_start = app_js.index("async function applyAIRecommendation()")
+        apply_end = app_js.index("\nasync function updateRollbackButton()", apply_start)
+        self.assertIn('showPage("summary")', app_js[apply_start:apply_end])
         self.assertIn("ai-spin", styles)
+        self.assertIn(".ai-composer", styles)
         self.assertIn("prefers-reduced-motion: reduce", styles)
 
     def test_page_navigation_targets_existing_adjacent_steps(self):

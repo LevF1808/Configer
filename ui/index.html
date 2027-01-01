@@ -579,6 +579,17 @@
       <section class="page" data-page="summary" hidden>
         <h1 id="summary-title">Настройка завершена!</h1>
         <p class="description" id="summary-description">Выбранные настройки применены; остальные параметры не менялись. Здесь можно проверить результат или отменить изменения.</p>
+        <div class="ai-result ai-summary-result" id="ai-summary-result" hidden role="region" aria-live="polite" aria-labelledby="ai-summary-result-title">
+          <button class="ai-summary-dismiss" id="ai-summary-dismiss" type="button" aria-label="Скрыть сводку ИИ" title="Скрыть сводку ИИ">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="m4 4 8 8m0-8-8 8"></path>
+            </svg>
+          </button>
+          <h2 id="ai-summary-result-title">План ИИ применён</h2>
+          <p id="ai-summary-result-summary"></p>
+          <ul class="ai-change-list" id="ai-summary-change-list"></ul>
+          <p class="description" id="ai-summary-result-backup"></p>
+        </div>
         <div class="section-shortcuts">
           <label class="section-navigation-control" for="section-navigation">
             <span>Перейти к началу раздела</span>
@@ -595,22 +606,31 @@
         <p class="description" id="windows-version-info" data-no-translate="true" hidden></p>
       </section>
       <section class="page" data-page="chat" hidden>
-        <button class="secondary chat-back" data-back="welcome" type="button">
-          <span aria-hidden="true">←</span> Назад
+        <button class="secondary chat-back" data-back="welcome" type="button" aria-label="Назад">
+          <span aria-hidden="true">⭠</span> Назад
         </button>
         <h1>Попросить ИИ настроить Windows</h1>
         <p class="description">Опишите желаемый результат. ИИ предложит только настройки Configer; перед применением вы сможете проверить план.</p>
-        <label class="chat-field" for="ai-model">
-          <span>Локальная модель Ollama</span>
-          <select id="ai-model" disabled aria-label="Выберите модель Ollama"></select>
-        </label>
         <p class="ai-model-status" id="ai-model-status" role="status" aria-live="polite">Проверяем Ollama...</p>
-        <button class="secondary ai-refresh-button" id="ai-refresh-models" type="button" disabled>Обновить список моделей</button>
-        <label class="chat-field">
-          <span>Ваше пожелание</span>
-          <textarea id="chat-message" rows="4" maxlength="2000" aria-label="Ваше сообщение" placeholder="Например: сделай интерфейс темнее и текст удобнее для чтения"></textarea>
-        </label>
-        <button class="primary" id="ai-generate" type="button" disabled>Предложить настройки</button>
+        <button class="secondary ai-refresh-button" id="ai-install-ollama" type="button" hidden>Скачать и установить Ollama</button>
+        <progress class="ai-download-progress" id="ai-install-progress" max="100" value="0" hidden aria-label="Загрузка установщика Ollama"></progress>
+        <button class="secondary ai-refresh-button" id="ai-download-model" type="button" hidden>Скачать выбранную модель</button>
+        <progress class="ai-download-progress" id="ai-model-download-progress" max="100" value="0" hidden aria-label="Загрузка модели"></progress>
+        <div class="ai-composer">
+          <textarea id="chat-message" rows="1" maxlength="2000" aria-label="Ваше сообщение" placeholder="Например: сделай интерфейс темнее и текст удобнее для чтения"></textarea>
+          <div class="ai-composer-footer">
+            <div class="ai-model-picker">
+              <label class="ai-model-caption" for="ai-model">Выберите модель ИИ</label>
+              <div class="ai-model-select-row">
+                <select id="ai-model" disabled aria-label="Выберите модель Ollama"></select>
+                <button class="secondary ai-model-refresh" id="ai-refresh-models" type="button" disabled aria-label="Обновить список моделей" title="Обновить список моделей">↻</button>
+              </div>
+            </div>
+            <button class="primary ai-send-button" id="ai-generate" type="button" disabled aria-label="Отправить запрос ИИ" title="Отправить запрос ИИ">
+              <span aria-hidden="true">⭡</span>
+            </button>
+          </div>
+        </div>
         <div class="ai-progress" id="ai-progress" hidden role="status" aria-live="polite">
           <span class="ai-spinner" aria-hidden="true"></span>
           <span id="ai-progress-text"></span>
