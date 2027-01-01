@@ -276,7 +276,7 @@
     },
     "refresh": {
       "setting": "ShellState",
-      "restart_explorer": true
+      "restart_explorer": false
     }
     },
     {

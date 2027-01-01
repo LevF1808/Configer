@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from core import registry
 from main import SettingsApi, open_window
@@ -229,6 +229,116 @@ class SettingsApiTests(unittest.TestCase):
 
                 self.assertEqual(next_api.get_last_page(), "rainmeter-skin")
 
+    def test_new_wizard_pages_can_be_restored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict("os.environ", {"APPDATA": directory}):
+                api = SettingsApi(Mock())
+
+                for page in ("explorer-quick-access", "sound-settings"):
+                    api.save_last_page(page)
+                    self.assertEqual(api.get_last_page(), page)
+
+    def test_open_external_page_launches_windows_sound_settings(self):
+        api = SettingsApi(Mock())
+
+        with patch("main.os.startfile") as startfile:
+            result = api.open_external_page("sound-settings")
+
+        startfile.assert_called_once_with("ms-settings:sound")
+        self.assertEqual(result, "Настройки Windows открыты")
+
+    def test_live_settings_replaces_the_previous_live_plan(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with patch("main.backup.list_available_snapshots", return_value=[]), patch.object(
+            api,
+            "_apply_settings_with_plan",
+            side_effect=[
+                ("Тема применена", "live-plan-1"),
+                ("Тема применена", "live-plan-2"),
+            ],
+        ) as apply_settings:
+            first = api.apply_live_settings(["dark_theme"])
+            second = api.apply_live_settings(["light_theme"])
+
+        runner.revert_plan.assert_called_once_with("live-plan-1")
+        self.assertEqual(
+            apply_settings.call_args_list[0].args,
+            (["dark_theme"], None, None),
+        )
+        self.assertEqual(
+            apply_settings.call_args_list[1].args,
+            (["light_theme"], None, None),
+        )
+        self.assertEqual(first["plan_ids"], ["live-plan-1"])
+        self.assertEqual(second["plan_ids"], ["live-plan-2"])
+        self.assertEqual(api.get_live_plan_ids(), ["live-plan-2"])
+
+    def test_live_settings_keeps_unchanged_plans_when_other_settings_change(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with patch("main.backup.list_available_snapshots", return_value=[]), patch.object(
+            api,
+            "_apply_settings_with_plan",
+            side_effect=[
+                ("Тема применена", "theme-plan"),
+                ("Размер текста применён", "text-plan"),
+            ],
+        ) as apply_settings:
+            api.apply_live_settings(["dark_theme"])
+            result = api.apply_live_settings(
+                ["dark_theme", "text_scale"],
+                custom_values={"text_scale": 150},
+            )
+            remaining = api.apply_live_settings(
+                ["text_scale"],
+                custom_values={"text_scale": 150},
+            )
+
+        runner.revert_plan.assert_called_once_with("theme-plan")
+        apply_settings.assert_has_calls([
+            call(["dark_theme"], None, None),
+            call(["text_scale"], None, {"text_scale": 150}),
+        ])
+        self.assertEqual(result["plan_ids"], ["theme-plan", "text-plan"])
+        self.assertEqual(remaining["plan_ids"], ["text-plan"])
+        self.assertEqual(api.get_live_plan_ids(), ["text-plan"])
+
+    def test_live_settings_reset_restores_the_starting_configuration(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with patch("main.backup.list_available_snapshots", return_value=[]), patch.object(
+            api,
+            "_apply_settings_with_plan",
+            return_value=("Тема применена", "live-plan"),
+        ):
+            api.apply_live_settings(["dark_theme"])
+            result = api.apply_live_settings([])
+
+        runner.revert_plan.assert_called_once_with("live-plan")
+        self.assertEqual(result["plan_ids"], [])
+        self.assertEqual(api.get_live_plan_ids(), [])
+
+    def test_live_plan_is_kept_for_rollback_when_shell_refresh_fails(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with patch(
+            "main.backup.list_available_snapshots",
+            side_effect=[[], ["live-plan"]],
+        ), patch.object(
+            api,
+            "_apply_settings_with_plan",
+            side_effect=RuntimeError("Настройки применены, резервная копия: live-plan"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Настройки применены"):
+                api.apply_live_settings(["dark_theme"])
+
+        self.assertEqual(api.get_live_plan_ids(), ["live-plan"])
+
     def test_last_page_defaults_to_welcome_and_rejects_unknown_pages(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict("os.environ", {"APPDATA": directory}):
@@ -277,7 +387,8 @@ class SettingsApiTests(unittest.TestCase):
 
         options = webview.create_window.call_args.kwargs
         self.assertTrue(options["resizable"])
-        self.assertEqual(options["min_size"], (800, 600))
+        self.assertEqual(options["height"], 800)
+        self.assertEqual(options["min_size"], (800, 660))
         webview.start.assert_called_once()
 
     def test_apply_tweak_calls_runner_and_returns_backup_id(self):
@@ -329,6 +440,71 @@ class SettingsApiTests(unittest.TestCase):
             ["text_scale"],
             {"text_scale": 150},
         )
+
+    def test_apply_settings_backs_up_and_applies_quick_access_folders(self):
+        runner = Mock()
+        runner.apply_plan.return_value = "test-plan"
+        api = SettingsApi(runner)
+        snapshot = {"entries": []}
+
+        with patch(
+            "main.explorer.get_pinned_folder_ids",
+            return_value=["desktop"],
+        ), patch("main.explorer.set_pinned_folder_ids") as set_pinned, patch(
+            "main.backup.load_snapshot",
+            return_value=snapshot,
+        ), patch("main.backup.save_snapshot") as save_snapshot:
+            api.apply_settings(
+                ["explorer_quick_access"],
+                custom_values={"explorer_quick_access": ["downloads"]},
+            )
+
+        runner.apply_plan.assert_called_once_with([])
+        set_pinned.assert_called_once_with(["downloads"])
+        save_snapshot.assert_called_once_with(
+            "test-plan",
+            [
+                {
+                    "type": "explorer_quick_access",
+                    "folder_ids": ["desktop"],
+                }
+            ],
+        )
+
+    def test_apply_settings_rejects_unknown_quick_access_folders(self):
+        runner = Mock()
+        api = SettingsApi(runner)
+
+        with self.assertRaisesRegex(ValueError, "неверный список"):
+            api.apply_settings(
+                ["explorer_quick_access"],
+                custom_values={"explorer_quick_access": ["not-a-folder"]},
+            )
+
+        runner.apply_plan.assert_not_called()
+
+    def test_apply_settings_rolls_back_if_quick_access_pinning_fails(self):
+        runner = Mock()
+        runner.apply_plan.return_value = "test-plan"
+        api = SettingsApi(runner)
+
+        with patch(
+            "main.explorer.get_pinned_folder_ids",
+            return_value=["desktop"],
+        ), patch(
+            "main.explorer.set_pinned_folder_ids",
+            side_effect=OSError("pin failed"),
+        ), patch(
+            "main.backup.load_snapshot",
+            return_value={"entries": []},
+        ), patch("main.backup.save_snapshot"):
+            with self.assertRaisesRegex(OSError, "pin failed"):
+                api.apply_settings(
+                    ["explorer_quick_access"],
+                    custom_values={"explorer_quick_access": ["downloads"]},
+                )
+
+        runner.revert_plan.assert_called_once_with("test-plan")
 
     def test_apply_settings_accepts_mouse_and_start_menu_controls(self):
         runner = Mock()

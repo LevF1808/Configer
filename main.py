@@ -5,10 +5,11 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from core import backup, registry, wallpaper
+from core import backup, explorer, registry, wallpaper
 from core.runner import Runner
 
 PROJECT_DIR = Path(__file__).resolve().parent
+_NO_CUSTOM_VALUE = object()
 UI_PAGES = {
     "welcome",
     "theme",
@@ -17,6 +18,7 @@ UI_PAGES = {
     "hidden-files",
     "clipboard",
     "this-pc",
+    "explorer-quick-access",
     "text-scale",
     "cursor-size",
     "mouse-speed",
@@ -32,6 +34,7 @@ UI_PAGES = {
     "rainmeter",
     "rainmeter-skin",
     "wallpaper",
+    "sound-settings",
     "equalizer",
     "summary",
     "chat",
@@ -56,6 +59,7 @@ class SettingsApi:
             "show_hidden_files": "Скрытые файлы",
             "clipboard_history": "История буфера обмена",
             "explorer_this_pc": "Раздел запуска проводника",
+            "explorer_quick_access": "Папки быстрого доступа проводника",
             "text_scale": "Размер текста Windows",
             "cursor_size": "Размер указателя мыши",
             "mouse_speed": "Скорость указателя мыши",
@@ -70,6 +74,8 @@ class SettingsApi:
             "custom_cursor": "Курсор мыши",
         }
         self._window = None
+        self._live_plans = {}
+        self._live_plan_order = []
 
     @staticmethod
     def _progress_file():
@@ -201,8 +207,113 @@ class SettingsApi:
         plan_id = self.get_latest_rollback_plan()
         if plan_id is None:
             raise ValueError("Нет доступных резервных копий для отката")
+        if any(
+            live_plan["plan_id"] == plan_id
+            for live_plan in self._live_plans.values()
+        ):
+            self._revert_live_plans()
+            return "Откат выполнен для всех изменений текущего сеанса"
         self.runner.revert_plan(plan_id)
         return f"Откат выполнен для резервной копии: {plan_id}"
+
+    def _revert_live_plans(self, keys=None):
+        selected_keys = set(keys) if keys is not None else set(self._live_plans)
+        for key in reversed(self._live_plan_order.copy()):
+            if key not in selected_keys:
+                continue
+            self.runner.revert_plan(self._live_plans[key]["plan_id"])
+            del self._live_plans[key]
+            self._live_plan_order.remove(key)
+
+    def apply_live_settings(self, tweak_ids, wallpaper_path=None, custom_values=None):
+        if not isinstance(tweak_ids, list):
+            raise ValueError("Список настроек должен быть массивом")
+        if custom_values is not None and not isinstance(custom_values, dict):
+            raise ValueError("Пользовательские значения должны быть объектом")
+        custom_values = dict(custom_values or {})
+        unknown = [tweak_id for tweak_id in tweak_ids if tweak_id not in self.titles]
+        if unknown:
+            raise ValueError("Неизвестная настройка: " + ", ".join(unknown))
+        invalid_values = set(custom_values) - set(tweak_ids)
+        if invalid_values:
+            raise ValueError("Значения заданы для невыбранных настроек")
+
+        desired = {}
+        for tweak_id in tweak_ids:
+            key = "windows_theme" if tweak_id in {"dark_theme", "light_theme"} else tweak_id
+            if key in desired:
+                raise ValueError("В одной теме можно выбрать только один вариант")
+            value = custom_values.get(tweak_id, _NO_CUSTOM_VALUE)
+            desired[key] = (tweak_id, value)
+        if wallpaper_path:
+            desired["wallpaper"] = (None, wallpaper_path)
+
+        changed_keys = [
+            key
+            for key, live_plan in self._live_plans.items()
+            if key not in desired or live_plan["state"] != desired[key]
+        ]
+        self._revert_live_plans(changed_keys)
+
+        messages = []
+        for key, state in desired.items():
+            if key in self._live_plans:
+                continue
+            tweak_id, value = state
+            if key == "wallpaper":
+                settings = ([], value, None)
+            else:
+                values = (
+                    None
+                    if value is _NO_CUSTOM_VALUE
+                    else {tweak_id: value}
+                )
+                settings = ([tweak_id], None, values)
+
+            previous_plans = set(backup.list_available_snapshots())
+            try:
+                message, plan_id = self._apply_settings_with_plan(*settings)
+            except RuntimeError:
+                new_plans = sorted(
+                    set(backup.list_available_snapshots()) - previous_plans
+                )
+                if new_plans:
+                    self._remember_live_plan(key, state, new_plans[-1])
+                raise
+            self._remember_live_plan(key, state, plan_id)
+            messages.append(message)
+
+        plan_ids = [
+            self._live_plans[key]["plan_id"]
+            for key in self._live_plan_order
+        ]
+        if messages:
+            message = " ".join(messages)
+        elif plan_ids:
+            message = "Изменения уже применены."
+        else:
+            message = "Изменения возвращены к исходным значениям."
+        return {
+            "plan_id": plan_ids[-1] if plan_ids else None,
+            "plan_ids": plan_ids,
+            "message": message,
+        }
+
+    def _remember_live_plan(self, key, state, plan_id):
+        self._live_plans[key] = {"state": state, "plan_id": plan_id}
+        self._live_plan_order.append(key)
+
+    def get_live_plan_ids(self):
+        return [
+            self._live_plans[key]["plan_id"]
+            for key in self._live_plan_order
+        ]
+
+    def reset_live_settings(self):
+        if not self._live_plans:
+            return "Активных изменений для отмены нет."
+        self._revert_live_plans()
+        return "Изменения текущего сеанса отменены."
 
     def save_last_page(self, page):
         if not isinstance(page, str) or page not in UI_PAGES:
@@ -218,6 +329,8 @@ class SettingsApi:
     def apply_tweak(self, tweak_id):
         if tweak_id not in self.titles:
             raise ValueError(f"Неизвестная настройка: {tweak_id}")
+        if tweak_id == "explorer_quick_access":
+            raise ValueError("Выберите папки быстрого доступа на странице проводника")
         if tweak_id == "auto_hdr":
             raise ValueError("Выберите значение Auto HDR на странице настройки дисплея")
         if tweak_id == "custom_cursor":
@@ -226,6 +339,19 @@ class SettingsApi:
         return f"{self.titles[tweak_id]} применена. Резервная копия: {plan_id}"
 
     def apply_settings(self, tweak_ids, wallpaper_path=None, custom_values=None):
+        message, _ = self._apply_settings_with_plan(
+            tweak_ids,
+            wallpaper_path,
+            custom_values,
+        )
+        return message
+
+    def _apply_settings_with_plan(
+        self,
+        tweak_ids,
+        wallpaper_path=None,
+        custom_values=None,
+    ):
         if not isinstance(tweak_ids, list) or (not tweak_ids and not wallpaper_path):
             raise ValueError("Выберите хотя бы одну настройку")
         unknown = [tweak_id for tweak_id in tweak_ids if tweak_id not in self.titles]
@@ -234,6 +360,16 @@ class SettingsApi:
         if custom_values is not None and not isinstance(custom_values, dict):
             raise ValueError("Пользовательские значения должны быть объектом")
         custom_values = dict(custom_values or {})
+        quick_access_key = "explorer_quick_access"
+        quick_access_folders = None
+        if quick_access_key in custom_values:
+            if quick_access_key not in tweak_ids:
+                raise ValueError("Папки быстрого доступа не включены в настройки")
+            quick_access_folders = explorer.validate_folder_ids(
+                custom_values.pop(quick_access_key)
+            )
+        elif quick_access_key in tweak_ids:
+            raise ValueError("Выберите папки быстрого доступа")
         if "auto_hdr" in custom_values and "auto_hdr" not in tweak_ids:
             raise ValueError("Auto HDR не включён в список выбранных настроек")
         if "auto_hdr" in tweak_ids:
@@ -267,10 +403,50 @@ class SettingsApi:
         if wallpaper_path:
             wallpaper_path = wallpaper.validate_wallpaper(wallpaper_path)
             previous_wallpaper = wallpaper.get_wallpaper()
+        previous_quick_access_folders = (
+            explorer.get_pinned_folder_ids()
+            if quick_access_folders is not None
+            else None
+        )
+        registry_tweak_ids = [
+            tweak_id for tweak_id in tweak_ids if tweak_id != quick_access_key
+        ]
         if custom_values:
-            plan_id = self.runner.apply_plan(tweak_ids, custom_values)
+            plan_id = self.runner.apply_plan(registry_tweak_ids, custom_values)
         else:
-            plan_id = self.runner.apply_plan(tweak_ids)
+            plan_id = self.runner.apply_plan(registry_tweak_ids)
+        if quick_access_folders is not None:
+            try:
+                snapshot = backup.load_snapshot(plan_id)
+                snapshot["entries"].append(
+                    {
+                        "type": quick_access_key,
+                        "folder_ids": previous_quick_access_folders,
+                    }
+                )
+                backup.save_snapshot(plan_id, snapshot["entries"])
+                explorer.set_pinned_folder_ids(quick_access_folders)
+            except (
+                OSError,
+                ValueError,
+                RuntimeError,
+                KeyError,
+                TypeError,
+            ) as apply_error:
+                try:
+                    self.runner.revert_plan(plan_id)
+                except (
+                    OSError,
+                    ValueError,
+                    KeyError,
+                    RuntimeError,
+                    TypeError,
+                ) as rollback_error:
+                    raise RuntimeError(
+                        f"Не удалось применить папки быстрого доступа, а откат "
+                        f"настроек не удался: {rollback_error}"
+                    ) from rollback_error
+                raise
         if wallpaper_path:
             try:
                 wallpaper.set_wallpaper(wallpaper_path)
@@ -315,7 +491,11 @@ class SettingsApi:
         message = f"Настройки применены. Резервная копия: {plan_id}"
         if wallpaper_path:
             message += " (включая прежние обои)"
-        return message
+        return message, plan_id
+
+    @staticmethod
+    def get_explorer_quick_access_folders():
+        return explorer.get_pinned_folder_ids()
 
     def choose_wallpaper(self):
         if self._window is None:
@@ -356,6 +536,7 @@ class SettingsApi:
             "auto-hdr": "ms-settings:display",
             "start-menu": "ms-settings:personalization-start",
             "mouse-settings": "ms-settings:mousetouchpad",
+            "sound-settings": "ms-settings:sound",
             "brightness": "https://twinkletray.com/",
             "auto-theme": "https://github.com/AutoDarkMode/Windows-Auto-Night-Mode/releases",
             "rainmeter": "https://www.rainmeter.net/",
@@ -386,8 +567,8 @@ def open_window(runner):
         url=(PROJECT_DIR / "ui" / "index.html").as_uri(),
         js_api=api,
         width=900,
-        height=680,
-        min_size=(800, 600),
+        height=950,
+        min_size=(800, 660),
         resizable=True,
     )
     api._window = window

@@ -23,6 +23,13 @@
           <path class="sound-muted" d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
         </svg>
       </button>
+      <dialog class="section-intro" id="section-intro" aria-labelledby="section-intro-title" aria-live="polite" aria-hidden="true">
+        <div class="section-intro-card">
+          <span class="section-intro-label">РАЗДЕЛ НАСТРОЙКИ</span>
+          <h2 class="section-intro-title" id="section-intro-title"></h2>
+          <span class="section-intro-accent" aria-hidden="true"></span>
+        </div>
+      </dialog>
       <div class="step-indicator" id="step-indicator" hidden>
         <div class="progress-row">
           <div class="progress" role="progressbar" aria-label="Шаг мастера" aria-valuemin="0" aria-valuemax="4">
@@ -31,6 +38,14 @@
           <span class="step-count" id="step-counter" aria-hidden="true"></span>
         </div>
       </div>
+      <details class="wizard-utility-actions" id="wizard-utility-actions" hidden>
+        <summary>Дополнительные действия</summary>
+        <div class="wizard-utility-panel">
+          <button class="quiet-action" id="finish-wizard-button" type="button">Завершить настройку — остальное не менять</button>
+          <button class="quiet-action" id="wizard-start-over-button" type="button">Начать заново и отменить изменения</button>
+          <button class="quiet-action" data-next="chat" type="button">Перейти к настройке с ИИ</button>
+        </div>
+      </details>
       <section class="page active" data-page="welcome">
         <h1>Добро пожаловать в Configer!</h1>
         <button class="primary welcome-button" data-next="theme" type="button">Начать настройку</button>
@@ -40,7 +55,7 @@
       </section>
       <section class="page" data-page="theme" hidden>
         <h1>Какую тему выбрать?</h1>
-        <p class="description">Какое оформление Windows вам больше нравится?</p>
+        <p class="description">Выберите светлую или тёмную тему. Если оставить без выбора, сохранится тема Windows по умолчанию.</p>
         <div class="choice-grid">
           <label class="choice-card">
             <input type="radio" name="theme" value="dark_theme">
@@ -52,6 +67,31 @@
             <strong>Светлая</strong>
             <small>Чистое и яркое оформление</small>
           </label>
+        </div>
+        <div class="windows-theme-preview" id="theme-preview" data-theme="light">
+          <div class="windows-preview-titlebar">
+            <span class="windows-preview-mark" aria-hidden="true">▦</span>
+            <strong>Параметры</strong>
+            <span class="windows-preview-window-controls" aria-hidden="true">—　□　×</span>
+          </div>
+          <div class="windows-preview-content">
+            <nav class="windows-preview-sidebar" aria-hidden="true">
+              <span class="is-selected">Главная</span>
+              <span>Система</span>
+              <span>Персонализация</span>
+            </nav>
+            <div class="windows-preview-main">
+              <strong>Персонализация</strong>
+              <div class="windows-preview-card">
+                <span>Режим Windows</span>
+                <div class="windows-preview-mode">
+                  <span class="mode-light">Светлая</span>
+                  <span class="mode-dark">Тёмная</span>
+                </div>
+              </div>
+              <small id="theme-preview-label">Предпросмотр темы Windows</small>
+            </div>
+          </div>
         </div>
         <div class="actions">
           <button class="secondary" data-back="welcome" type="button">Назад</button>
@@ -73,24 +113,35 @@
           <span>Акцентный цвет</span>
           <input id="accent-color" type="color" value="#0078d7" disabled>
         </label>
+        <div class="accent-preview" aria-label="Предпросмотр акцентного цвета">
+          <div class="accent-preview-titlebar"><span></span><i></i><i></i></div>
+          <div class="accent-preview-content">
+            <span class="accent-preview-sidebar"></span>
+            <div class="accent-preview-panel">
+              <span class="accent-preview-heading">Персонализация</span>
+              <span class="accent-preview-selected">Выбранный цвет</span>
+              <span class="accent-preview-button">Пример кнопки</span>
+            </div>
+          </div>
+        </div>
         <div class="actions">
           <button class="secondary" data-back="theme" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить без изменений</button>
-          <button class="primary" data-next="extensions" type="button">Далее</button>
+          <button class="primary" data-next="brightness" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="extensions" hidden>
         <h1>Показывать расширения файлов?</h1>
         <p class="description">Выберите, показывать ли расширения файлов, например <code>.txt</code> или <code>.jpg</code>.</p>
         <label class="check-card">
-          <input id="show-extensions" type="checkbox" checked>
+          <input id="show-extensions" type="checkbox">
           <span>
             <strong>Показывать расширения файлов</strong>
             <small>Так проще определить тип файла и отличить похожие файлы.</small>
           </span>
         </label>
         <div class="actions">
-          <button class="secondary" data-back="theme" type="button">Назад</button>
+          <button class="secondary" data-back="rainmeter-skin" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
           <button class="primary" data-next="hidden-files" type="button">Далее</button>
         </div>
@@ -105,7 +156,7 @@
         <div class="actions">
           <button class="secondary" data-back="extensions" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="clipboard" type="button">Далее</button>
+          <button class="primary" data-next="this-pc" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="clipboard" hidden>
@@ -116,9 +167,9 @@
           <span><strong>Включить историю буфера обмена</strong><small>Windows сохранит список недавних скопированных элементов.</small></span>
         </label>
         <div class="actions">
-          <button class="secondary" data-back="hidden-files" type="button">Назад</button>
+          <button class="secondary" data-back="explorer-quick-access" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="this-pc" type="button">Далее</button>
+          <button class="primary" data-next="cursor-size" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="this-pc" hidden>
@@ -129,14 +180,53 @@
           <span><strong>Открывать «Этот компьютер»</strong><small>Изменится начальный раздел проводника.</small></span>
         </label>
         <div class="actions">
-          <button class="secondary" data-back="clipboard" type="button">Назад</button>
+          <button class="secondary" data-back="hidden-files" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="text-scale" type="button">Далее</button>
+          <button class="primary" data-next="explorer-quick-access" type="button">Далее</button>
+        </div>
+      </section>
+      <section class="page" data-page="explorer-quick-access" hidden>
+        <h1>Какие папки закрепить?</h1>
+        <p class="description">Выберите папки для быстрого доступа в проводнике. Другие папки, закреплённые вручную, останутся нетронутыми.</p>
+        <label class="check-card">
+          <input id="explorer-quick-access-enabled" type="checkbox" disabled>
+          <span><strong>Изменить папки быстрого доступа</strong><small>Без отметки Configer ничего не изменит.</small></span>
+        </label>
+        <div class="setting-option explorer-folder-list">
+          <label class="check-card">
+            <input data-quick-access-folder="desktop" type="checkbox" disabled>
+            <span><strong>Рабочий стол</strong></span>
+          </label>
+          <label class="check-card">
+            <input data-quick-access-folder="documents" type="checkbox" disabled>
+            <span><strong>Документы</strong></span>
+          </label>
+          <label class="check-card">
+            <input data-quick-access-folder="downloads" type="checkbox" disabled>
+            <span><strong>Загрузки</strong></span>
+          </label>
+          <label class="check-card">
+            <input data-quick-access-folder="music" type="checkbox" disabled>
+            <span><strong>Музыка</strong></span>
+          </label>
+          <label class="check-card">
+            <input data-quick-access-folder="pictures" type="checkbox" disabled>
+            <span><strong>Изображения</strong></span>
+          </label>
+          <label class="check-card">
+            <input data-quick-access-folder="videos" type="checkbox" disabled>
+            <span><strong>Видео</strong></span>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="secondary" data-back="this-pc" type="button">Назад</button>
+          <button class="secondary skip-button" data-skip type="button">Пропустить</button>
+          <button class="primary" data-next="clipboard" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="text-scale" hidden>
         <h1>Изменить размер текста?</h1>
-        <p class="description">Настройте масштаб текста Windows. Снимите отметку или пропустите шаг, чтобы оставить без изменений.</p>
+        <p class="description">Настройте масштаб текста Windows. Изменение применится при нажатии «Далее».</p>
         <label class="check-card">
           <input id="text-scale-enabled" type="checkbox">
           <span><strong>Изменить размер текста</strong><small>Выберите масштаб от 100% до 225%.</small></span>
@@ -145,15 +235,19 @@
           <span>Масштаб текста <output id="text-scale-value">100%</output></span>
           <input id="text-scale" type="range" min="100" max="225" step="5" value="100" disabled>
         </label>
+        <div class="text-scale-preview" aria-live="polite">
+          <span>Предпросмотр текста</span>
+          <p id="text-scale-preview-text">Настройки Windows станут удобнее для чтения.</p>
+        </div>
         <div class="actions">
-          <button class="secondary" data-back="this-pc" type="button">Назад</button>
+          <button class="secondary" data-back="auto-hdr" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить по умолчанию</button>
-          <button class="primary" data-next="cursor-size" type="button">Далее</button>
+          <button class="primary" data-next="wallpaper" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="cursor-size" hidden>
         <h1>Изменить размер указателя?</h1>
-        <p class="description">Выберите размер указателя мыши Windows.</p>
+        <p class="description">Выберите размер указателя мыши Windows. Изменение применится при нажатии «Далее».</p>
         <label class="check-card">
           <input id="cursor-size-enabled" type="checkbox">
           <span><strong>Изменить размер указателя</strong><small>Доступны значения от 1 до 15.</small></span>
@@ -162,15 +256,23 @@
           <span>Размер <output id="cursor-size-value">1</output></span>
           <input id="cursor-size" type="range" min="1" max="15" step="1" value="1" disabled>
         </label>
+        <div class="cursor-size-preview" aria-live="polite">
+          <span>Предпросмотр указателя</span>
+          <div class="cursor-preview-stage">
+            <svg id="cursor-preview" class="cursor-preview" viewBox="0 0 32 40" aria-hidden="true">
+              <path d="M3 2v31l8-8 5 12 7-3-5-12h11L3 2z" />
+            </svg>
+          </div>
+        </div>
         <div class="actions">
-          <button class="secondary" data-back="text-scale" type="button">Назад</button>
+          <button class="secondary" data-back="clipboard" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить по умолчанию</button>
-          <button class="primary" data-next="mouse-speed" type="button">Далее</button>
+          <button class="primary" data-next="cursor" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="mouse-speed" hidden>
         <h1>Изменить скорость мыши?</h1>
-        <p class="description">Настройте скорость перемещения указателя.</p>
+        <p class="description">Настройте скорость перемещения указателя. Изменение применится при нажатии «Далее».</p>
         <label class="check-card">
           <input id="mouse-speed-enabled" type="checkbox">
           <span><strong>Изменить скорость указателя</strong><small>Доступны значения от 1 до 20.</small></span>
@@ -179,25 +281,46 @@
           <span>Скорость <output id="mouse-speed-value">10</output></span>
           <input id="mouse-speed" type="range" min="1" max="20" step="1" value="10" disabled>
         </label>
+        <div class="mouse-speed-preview" id="mouse-speed-preview">
+          <span>Так меняется скорость движения указателя</span>
+          <div class="mouse-speed-track">
+            <span class="mouse-speed-target" aria-hidden="true">●</span>
+            <svg class="mouse-speed-pointer" viewBox="0 0 32 40" aria-hidden="true">
+              <path d="M3 2v31l8-8 5 12 7-3-5-12h11L3 2z" />
+            </svg>
+          </div>
+        </div>
         <div class="actions">
-          <button class="secondary" data-back="cursor-size" type="button">Назад</button>
+          <button class="secondary" data-back="cursor" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить по умолчанию</button>
-          <button class="primary" data-next="taskbar-alignment" type="button">Далее</button>
+          <button class="primary" data-next="mouse-settings" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="taskbar-alignment" hidden>
         <h1>Как выровнять панель задач?</h1>
-        <p class="description">Выберите положение значков на панели задач Windows 11.</p>
+        <p class="description">Выберите положение значков на панели задач Windows 11. Вы увидите пример ниже.</p>
         <label class="check-card">
           <input id="taskbar-alignment-enabled" type="checkbox">
-          <span><strong>Изменить выравнивание</strong><small>Проводник перезапустится для применения.</small></span>
+          <span><strong>Изменить выравнивание</strong><small>Выбранное положение применяется без открытия окна Проводника.</small></span>
         </label>
         <select id="taskbar-alignment" aria-label="Выравнивание панели задач" disabled>
           <option value="1">По центру</option>
           <option value="0">Слева</option>
         </select>
+        <div class="taskbar-preview">
+          <span class="taskbar-preview-caption">Предпросмотр панели задач Windows 11</span>
+          <div class="taskbar-preview-bar">
+            <div class="taskbar-preview-icons" id="taskbar-preview-icons" data-alignment="center">
+              <span class="taskbar-preview-start" aria-hidden="true">⊞</span>
+              <i class="taskbar-preview-app taskbar-preview-app-one"></i>
+              <i class="taskbar-preview-app taskbar-preview-app-two"></i>
+              <i class="taskbar-preview-app taskbar-preview-app-three"></i>
+            </div>
+            <span class="taskbar-preview-tray" aria-hidden="true">◖　⌃</span>
+          </div>
+        </div>
         <div class="actions">
-          <button class="secondary" data-back="mouse-speed" type="button">Назад</button>
+          <button class="secondary" data-back="mouse-settings" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить по умолчанию</button>
           <button class="primary" data-next="taskbar-search" type="button">Далее</button>
         </div>
@@ -217,7 +340,7 @@
         <div class="actions">
           <button class="secondary" data-back="taskbar-alignment" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить по умолчанию</button>
-          <button class="primary" data-next="cursor" type="button">Далее</button>
+          <button class="primary" data-next="start-menu" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="cursor" hidden>
@@ -238,17 +361,29 @@
         <p class="description compact-description">Меняется только основная стрелка курсора.</p>
         <button class="primary" data-external="cursor-download" type="button">Открыть библиотеку курсоров</button>
         <div class="actions">
-          <button class="secondary" data-back="taskbar-search" type="button">Назад</button>
+          <button class="secondary" data-back="cursor-size" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить по умолчанию</button>
-          <button class="primary" data-next="night-light" type="button">Далее</button>
+          <button class="primary" data-next="mouse-speed" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="night-light" hidden>
         <h1>Настроить ночной свет?</h1>
         <p class="description">Откройте параметры Windows, чтобы включить ночной свет, настроить его интенсивность или расписание.</p>
+        <div class="night-light-preview" id="night-light-preview">
+          <div class="night-light-scene">
+            <span class="night-light-sun" aria-hidden="true"></span>
+            <span class="night-light-hill night-light-hill-back" aria-hidden="true"></span>
+            <span class="night-light-hill night-light-hill-front" aria-hidden="true"></span>
+            <span class="night-light-scene-label">Предпросмотр ночного света</span>
+          </div>
+        </div>
+        <label class="range-control setting-range preview-range" for="night-light-intensity">
+          <span>Теплота предпросмотра <output id="night-light-intensity-value">40%</output></span>
+          <input id="night-light-intensity" type="range" min="0" max="100" step="1" value="40">
+        </label>
         <button class="primary" data-external="night-light" type="button">Открыть настройки ночного света</button>
         <div class="actions">
-          <button class="secondary" data-back="cursor" type="button">Назад</button>
+          <button class="secondary" data-back="brightness" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
           <button class="primary" data-next="auto-hdr" type="button">Далее</button>
         </div>
@@ -258,13 +393,26 @@
         <p class="description">Переключите Auto HDR для совместимых игр. Функция зависит от версии Windows, дисплея и видеокарты.</p>
         <label class="check-card auto-hdr-toggle-row">
           <input class="switch-control" id="auto-hdr-enabled" type="checkbox" role="switch" aria-label="Включить Auto HDR" disabled>
-          <span><strong>Auto HDR</strong><small>Состояние будет применено вместе с остальными выбранными настройками.</small></span>
+          <span><strong>Auto HDR</strong><small>Выбранное состояние применяется сразу, если функция поддерживается дисплеем.</small></span>
+        </label>
+        <figure class="hdr-comparison" id="hdr-comparison" style="--hdr-split: 50%">
+          <img class="hdr-comparison-base" src="assets/hdr-off.png" alt="Изображение без HDR">
+          <div class="hdr-comparison-overlay">
+            <img src="assets/hdr-on.png" alt="Изображение с HDR">
+          </div>
+          <span class="hdr-comparison-label hdr-comparison-label-on">HDR</span>
+          <span class="hdr-comparison-label hdr-comparison-label-off">Без HDR</span>
+          <span class="hdr-comparison-divider" aria-hidden="true"></span>
+        </figure>
+        <label class="range-control setting-range preview-range" for="hdr-comparison-position">
+          <span>Передвиньте разделитель для сравнения <output id="hdr-comparison-position-value">50%</output></span>
+          <input id="hdr-comparison-position" type="range" min="0" max="100" step="1" value="50">
         </label>
         <button class="primary" data-external="auto-hdr" type="button">Открыть настройки HDR Windows</button>
         <div class="actions">
           <button class="secondary" data-back="night-light" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="mouse-settings" type="button">Далее</button>
+          <button class="primary" data-next="text-scale" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="mouse-settings" hidden>
@@ -300,9 +448,9 @@
         </div>
         <button class="primary" data-external="mouse-settings" type="button">Открыть дополнительные параметры Windows</button>
         <div class="actions">
-          <button class="secondary" data-back="auto-hdr" type="button">Назад</button>
+          <button class="secondary" data-back="mouse-speed" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="start-menu" type="button">Далее</button>
+          <button class="primary" data-next="taskbar-alignment" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="start-menu" hidden>
@@ -350,19 +498,30 @@
         </div>
         <button class="primary" data-external="start-menu" type="button">Открыть параметры меню «Пуск»</button>
         <div class="actions">
-          <button class="secondary" data-back="mouse-settings" type="button">Назад</button>
+          <button class="secondary" data-back="taskbar-search" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="brightness" type="button">Далее</button>
+          <button class="primary" data-next="sound-settings" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="brightness" hidden>
         <h1>Изменить яркость?</h1>
         <p class="description">Twinkle Tray позволяет управлять яркостью совместимых мониторов и дисплеев.</p>
+        <div class="brightness-preview" id="brightness-preview">
+          <div class="brightness-preview-screen">
+            <span>Предпросмотр яркости</span>
+            <i aria-hidden="true"></i>
+          </div>
+        </div>
+        <label class="range-control setting-range preview-range" for="brightness-preview-level">
+          <span>Уровень в предпросмотре <output id="brightness-preview-value">85%</output></span>
+          <input id="brightness-preview-level" type="range" min="30" max="120" value="85">
+        </label>
+        <p class="preview-note">Ползунок показывает эффект; для изменения яркости откройте Twinkle Tray.</p>
         <button class="primary" data-external="brightness" type="button">Открыть страницу Twinkle Tray</button>
         <div class="actions">
-          <button class="secondary" data-back="start-menu" type="button">Назад</button>
+          <button class="secondary" data-back="accent-color" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="auto-theme" type="button">Далее</button>
+          <button class="primary" data-next="night-light" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="auto-theme" hidden>
@@ -370,7 +529,7 @@
         <p class="description">Auto Dark Mode может переключать светлую и тёмную темы по расписанию. Configer не устанавливает приложение автоматически.</p>
         <button class="primary" data-external="auto-theme" type="button">Открыть загрузку Auto Dark Mode</button>
         <div class="actions">
-          <button class="secondary" data-back="brightness" type="button">Назад</button>
+          <button class="secondary" data-back="wallpaper" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
           <button class="primary" data-next="rainmeter" type="button">Далее</button>
         </div>
@@ -378,6 +537,10 @@
       <section class="page" data-page="rainmeter" hidden>
         <h1>Добавить Rainmeter?</h1>
         <p class="description">Rainmeter добавляет на рабочий стол настраиваемые виджеты и скины. Приложение загружается с официального сайта.</p>
+        <figure class="image-showcase">
+          <img src="assets/rainmeter-preview.png" alt="Пример рабочего стола с Rainmeter и виджетом часов">
+          <figcaption>Пример оформления рабочего стола с Rainmeter</figcaption>
+        </figure>
         <button class="primary" data-external="rainmeter" type="button">Открыть страницу Rainmeter</button>
         <div class="actions">
           <button class="secondary" data-back="auto-theme" type="button">Назад</button>
@@ -388,35 +551,45 @@
       <section class="page" data-page="rainmeter-skin" hidden>
         <h1>Добавить скин часов Mond?</h1>
         <p class="description">Страница скина Mond для Rainmeter: часы, дата и день недели. Сначала установите Rainmeter.</p>
+        <figure class="image-showcase image-showcase-mond">
+          <img src="assets/mond-preview.jpg" alt="Пример скина Mond для Rainmeter с часами, погодой и музыкальным плеером">
+          <figcaption>Скин Mond: дата, часы, музыка и виджеты рабочего стола</figcaption>
+        </figure>
         <button class="primary" data-external="rainmeter-skin" type="button">Открыть страницу скина Mond</button>
         <div class="actions">
           <button class="secondary" data-back="rainmeter" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
-          <button class="primary" data-next="wallpaper" type="button">Далее</button>
+          <button class="primary" data-next="extensions" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="wallpaper" hidden>
         <h1>Изменить обои рабочего стола?</h1>
-        <p class="description">Выберите изображение на компьютере — Configer установит его как обои после подтверждения.</p>
+        <p class="description">Выберите изображение на компьютере — Configer установит его сразу после выбора.</p>
         <div class="wallpaper-picker">
           <p id="wallpaper-name">Файл не выбран</p>
           <button class="primary" id="wallpaper-button" type="button">Выбрать файл</button>
         </div>
         <button class="secondary external-button" data-external="wallpapers" type="button">Найти обои на Unsplash</button>
         <div class="actions">
-          <button class="secondary" data-back="rainmeter-skin" type="button">Назад</button>
+          <button class="secondary" data-back="text-scale" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Оставить обои без изменений</button>
-          <button class="primary" data-next="equalizer" type="button">Далее</button>
+          <button class="primary" data-next="auto-theme" type="button">Далее</button>
         </div>
       </section>
       <section class="page" data-page="summary" hidden>
-        <h1 id="summary-title">Применить выбранные настройки?</h1>
-        <p class="description" id="summary-description">Настройки можно изменить здесь или вернуться к предыдущим шагам.</p>
-        <ul class="settings-list" id="settings-list"></ul>
-        <div class="actions">
-          <button class="secondary" data-back="equalizer" type="button">Назад</button>
-          <button class="primary" id="apply-button" type="button">Применить настройки</button>
+        <h1 id="summary-title">Настройка завершена!</h1>
+        <p class="description" id="summary-description">Выбранные настройки применены; остальные параметры не менялись. Здесь можно проверить результат или отменить изменения.</p>
+        <div class="section-shortcuts">
+          <label class="section-navigation-control" for="section-navigation">
+            <span>Перейти к началу раздела</span>
+            <select id="section-navigation" aria-label="Выберите раздел">
+              <option value="" selected disabled>Выберите раздел</option>
+            </select>
+          </label>
+          <button class="secondary" id="open-section-button" type="button" disabled>Открыть раздел</button>
+          <button class="secondary" data-next="chat" type="button">Донастроить с ИИ</button>
         </div>
+        <ul class="settings-list" id="settings-list"></ul>
         <button class="secondary restart-button" id="rollback-button" type="button" hidden>Откатить последние настройки</button>
         <button class="secondary restart-button" id="start-over-button" type="button">Начать заново</button>
         <p class="description" id="windows-version-info" data-no-translate="true" hidden></p>
@@ -431,13 +604,23 @@
           <textarea id="chat-message" rows="4" aria-label="Ваше сообщение" placeholder="Опишите, что изменить..."></textarea>
         </label>
       </section>
+      <section class="page" data-page="sound-settings" hidden>
+        <h1>Настроить звук Windows?</h1>
+        <p class="description">Откройте параметры устройств вывода и ввода, уровня громкости и микшера приложений.</p>
+        <button class="primary" data-external="sound-settings" type="button">Открыть настройки звука Windows</button>
+        <div class="actions">
+          <button class="secondary" data-back="start-menu" type="button">Назад</button>
+          <button class="secondary skip-button" data-skip type="button">Пропустить</button>
+          <button class="primary" data-next="equalizer" type="button">Далее</button>
+        </div>
+      </section>
       <section class="page" data-page="equalizer" hidden>
         <p class="eyebrow">ДОПОЛНИТЕЛЬНАЯ ПРОГРАММА</p>
         <h1>Настроить звук?</h1>
         <p class="description">Equalizer APO — отдельная программа для настройки системного звука. Она не устанавливается автоматически.</p>
         <button class="primary" data-external="equalizer" type="button">Открыть загрузку Equalizer APO</button>
         <div class="actions">
-          <button class="secondary" data-back="wallpaper" type="button">Назад</button>
+          <button class="secondary" data-back="sound-settings" type="button">Назад</button>
           <button class="secondary skip-button" data-skip type="button">Пропустить</button>
           <button class="primary" data-next="summary" type="button">К результату</button>
         </div>

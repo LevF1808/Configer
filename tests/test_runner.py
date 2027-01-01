@@ -1,5 +1,7 @@
+import tempfile
 import unittest
 import json
+from datetime import datetime as DateTime
 from pathlib import Path
 from unittest.mock import call, patch
 
@@ -100,6 +102,127 @@ class RunnerDependencyTests(unittest.TestCase):
             runner.revert_plan("wallpaper-plan")
 
         set_wallpaper.assert_called_once_with("C:\\old.jpg")
+
+    def test_revert_restores_saved_quick_access_folders(self):
+        runner = Runner({})
+
+        with patch(
+            "core.runner.backup.load_snapshot",
+            return_value={
+                "entries": [
+                    {
+                        "type": "explorer_quick_access",
+                        "folder_ids": ["desktop", "downloads"],
+                    }
+                ]
+            },
+        ), patch("core.explorer.set_pinned_folder_ids") as set_pinned, \
+                patch("core.runner.shell_refresh.refresh_shell"), \
+                patch("core.runner.backup.mark_reverted"):
+            runner.revert_plan("quick-access-plan")
+
+        set_pinned.assert_called_once_with(["desktop", "downloads"])
+
+    def test_apply_plan_saves_backup_before_registry_writes(self):
+        tweak = make_tweak("first")
+        runner = Runner({"first": tweak})
+        events = []
+
+        with patch(
+            "core.runner.registry.read_value",
+            return_value=(True, 0, 4),
+        ), patch(
+            "core.runner.registry.write_value",
+            side_effect=lambda *args: events.append("registry"),
+        ), patch(
+            "core.runner.backup.save_snapshot",
+            side_effect=lambda *args: events.append("backup"),
+        ), patch("core.runner.shell_refresh.refresh_shell"):
+            runner.apply_plan(["first"])
+
+        self.assertEqual(events, ["backup", "registry"])
+
+    def test_apply_plan_does_not_write_when_backup_creation_fails(self):
+        runner = Runner({"first": make_tweak("first")})
+
+        with patch(
+            "core.runner.registry.read_value",
+            return_value=(False, None, None),
+        ), patch(
+            "core.runner.backup.save_snapshot",
+            side_effect=OSError("backup failed"),
+        ), patch("core.runner.registry.write_value") as write_value:
+            with self.assertRaisesRegex(OSError, "backup failed"):
+                runner.apply_plan(["first"])
+
+        write_value.assert_not_called()
+
+    def test_apply_plan_restores_prior_values_when_a_registry_write_fails(self):
+        tweaks = {
+            "first": make_tweak("first"),
+            "second": make_tweak("second"),
+        }
+        runner = Runner(tweaks)
+
+        with patch(
+            "core.runner.registry.read_value",
+            side_effect=[(True, 10, 4), (True, 20, 4)],
+        ), patch(
+            "core.runner.registry.write_value",
+            side_effect=[None, OSError("write failed"), None, None],
+        ) as write_value, patch(
+            "core.runner.backup.save_snapshot"
+        ) as save_snapshot, patch(
+            "core.runner.backup.mark_reverted"
+        ) as mark_reverted, patch(
+            "core.runner.shell_refresh.refresh_shell"
+        ) as refresh:
+            with self.assertRaisesRegex(OSError, "write failed"):
+                runner.apply_plan(["first", "second"])
+
+        self.assertEqual(write_value.call_count, 4)
+        self.assertEqual(write_value.call_args_list[-2].args[-2:], ("DWORD", 20))
+        self.assertEqual(write_value.call_args_list[-1].args[-2:], ("DWORD", 10))
+        save_snapshot.assert_called_once()
+        mark_reverted.assert_called_once()
+        refresh.assert_not_called()
+
+    def test_apply_plan_reports_saved_backup_when_shell_refresh_fails(self):
+        runner = Runner({"first": make_tweak("first")})
+
+        with patch(
+            "core.runner.registry.read_value",
+            return_value=(False, None, None),
+        ), patch("core.runner.registry.write_value"), patch(
+            "core.runner.backup.save_snapshot"
+        ) as save_snapshot, patch(
+            "core.runner.shell_refresh.refresh_shell",
+            side_effect=OSError("refresh failed"),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Настройки применены, но не удалось обновить оболочку Windows",
+            ) as error:
+                runner.apply_plan(["first"])
+
+        self.assertIn(save_snapshot.call_args.args[0], str(error.exception))
+
+    def test_plan_ids_do_not_overwrite_backups_created_in_the_same_microsecond(self):
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "core.runner.backup.BACKUP_DIR",
+            Path(directory),
+        ), patch("core.runner.datetime") as mocked_datetime, patch(
+            "core.runner.shell_refresh.refresh_shell"
+        ):
+            mocked_datetime.now.return_value = DateTime(2027, 1, 1, 12, 0, 0, 1)
+            runner = Runner({})
+
+            first = runner.apply_plan([])
+            second = runner.apply_plan([])
+
+            self.assertNotEqual(first, second)
+            self.assertTrue((Path(directory) / f"{first}.json").is_file())
+            self.assertTrue((Path(directory) / f"{second}.json").is_file())
 
 
 class RunnerRefreshTests(unittest.TestCase):
@@ -333,6 +456,7 @@ class ShellRefreshTests(unittest.TestCase):
                 "show_hidden_files",
                 "clipboard_history",
                 "explorer_this_pc",
+                "taskbar_alignment",
             }
         ]
 

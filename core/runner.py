@@ -1,6 +1,7 @@
 from datetime import datetime
-from core import backup, registry
+from core import backup, explorer, registry
 from core import shell_refresh
+
 
 class Runner:
     def __init__(self, tweaks_by_id):
@@ -25,7 +26,12 @@ class Runner:
     def apply_plan(self, ids, values=None):
         resolved_ids = self.resolve_plan(ids)
         values = self._validated_values(resolved_ids, values)
-        plan_id = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+        plan_id = timestamp
+        suffix = 1
+        while (backup.BACKUP_DIR / f"{plan_id}.json").exists():
+            plan_id = f"{timestamp}-{suffix}"
+            suffix += 1
         entries = []
         changed_tweaks = []
         for i in resolved_ids:
@@ -45,7 +51,6 @@ class Runner:
             if "registry_view" in t:
                 entry["registry_view"] = t["registry_view"]
             entries.append(entry)
-            self._write_value(t, value)
             if (
                 not existed
                 or old_val != value
@@ -53,7 +58,42 @@ class Runner:
             ):
                 changed_tweaks.append(t)
         backup.save_snapshot(plan_id, entries)
-        shell_refresh.refresh_shell(changed_tweaks)
+        applied_entries = []
+        try:
+            for tweak_id, entry in zip(resolved_ids, entries):
+                applied_entries.append(entry)
+                self._write_value(
+                    self.tweaks_by_id[tweak_id],
+                    values.get(tweak_id, self.tweaks_by_id[tweak_id]["value"]),
+                )
+        except (OSError, ValueError) as apply_error:
+            rollback_errors = []
+            for entry in reversed(applied_entries):
+                try:
+                    self._restore_registry_entry(entry)
+                except (OSError, ValueError, KeyError) as rollback_error:
+                    rollback_errors.append(rollback_error)
+            if rollback_errors:
+                details = "; ".join(str(error) for error in rollback_errors)
+                raise RuntimeError(
+                    f"Не удалось применить настройки ({apply_error}); "
+                    f"ошибки отката: {details}"
+                ) from apply_error
+            try:
+                backup.mark_reverted(plan_id)
+            except (OSError, ValueError) as marker_error:
+                raise RuntimeError(
+                    "Настройки не применены, прежние значения восстановлены, "
+                    "но резервную копию не удалось отметить как отменённую"
+                ) from marker_error
+            raise
+        try:
+            shell_refresh.refresh_shell(changed_tweaks)
+        except OSError as exc:
+            raise RuntimeError(
+                f"Настройки применены, но не удалось обновить оболочку Windows: "
+                f"{exc}. Резервная копия: {plan_id}"
+            ) from exc
         return plan_id
 
     @staticmethod
@@ -75,6 +115,36 @@ class Runner:
         if "registry_view" not in tweak:
             return registry.write_value(*arguments)
         return registry.write_value(*arguments, view=tweak["registry_view"])
+
+    @staticmethod
+    def _restore_registry_entry(entry):
+        view = entry.get("registry_view")
+        if entry["existed"]:
+            value_type = (
+                "DWORD"
+                if entry["old_value_type"] == registry.VALUE_TYPES["DWORD"]
+                else "SZ"
+            )
+            arguments = (
+                entry["hive"],
+                entry["path"],
+                entry["name"],
+                value_type,
+                entry["old_value"],
+            )
+            if view is None:
+                registry.write_value(*arguments)
+            else:
+                registry.write_value(*arguments, view=view)
+        elif view is None:
+            registry.delete_value(entry["hive"], entry["path"], entry["name"])
+        else:
+            registry.delete_value(
+                entry["hive"],
+                entry["path"],
+                entry["name"],
+                view=view,
+            )
 
     def _validated_values(self, ids, values):
         if values is None:
@@ -118,6 +188,9 @@ class Runner:
         data = backup.load_snapshot(plan_id)
         changed_tweaks = []
         for e in reversed(data["entries"]):
+            if e.get("type") == "explorer_quick_access":
+                explorer.set_pinned_folder_ids(e["folder_ids"])
+                continue
             if e.get("type") == "wallpaper":
                 from core import wallpaper
 

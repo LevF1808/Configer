@@ -7,41 +7,91 @@ const languageToggle = document.getElementById("language-toggle");
 const startupAudio = document.getElementById("startup-audio");
 const transitionAudio = document.getElementById("transition-audio");
 const themeInputs = [...document.querySelectorAll('input[name="theme"]')];
+const themePreview = document.getElementById("theme-preview");
+const themePreviewLabel = document.getElementById("theme-preview-label");
+const mouseSpeedPreview = document.getElementById("mouse-speed-preview");
+const taskbarPreviewIcons = document.getElementById("taskbar-preview-icons");
+const brightnessPreview = document.getElementById("brightness-preview");
+const brightnessPreviewLevel = document.getElementById("brightness-preview-level");
+const textScalePreviewText = document.getElementById("text-scale-preview-text");
+const cursorPreview = document.getElementById("cursor-preview");
+const nightLightIntensity = document.getElementById("night-light-intensity");
+const nightLightPreview = document.getElementById("night-light-preview");
+const hdrComparison = document.getElementById("hdr-comparison");
+const hdrComparisonPosition = document.getElementById("hdr-comparison-position");
 const settingsList = document.getElementById("settings-list");
 const autoHdrInput = document.getElementById("auto-hdr-enabled");
-const applyButton = document.getElementById("apply-button");
+const explorerQuickAccessInput = document.getElementById("explorer-quick-access-enabled");
+const explorerFolderInputs = [
+  ...document.querySelectorAll("[data-quick-access-folder]"),
+];
 const stepIndicator = document.getElementById("step-indicator");
+const sectionIntro = document.getElementById("section-intro");
+const sectionIntroTitle = document.getElementById("section-intro-title");
 const progressFill = document.getElementById("progress-fill");
 const stepCounter = document.getElementById("step-counter");
 const rollbackButton = document.getElementById("rollback-button");
+const wizardUtilityActions = document.getElementById("wizard-utility-actions");
+const sectionNavigationSelect = document.getElementById("section-navigation");
+const openSectionButton = document.getElementById("open-section-button");
 const windowsVersionInfoElement = document.getElementById("windows-version-info");
 const allWizardSteps = [
   "theme",
   "accent-color",
-  "extensions",
-  "hidden-files",
-  "clipboard",
-  "this-pc",
-  "text-scale",
-  "cursor-size",
-  "mouse-speed",
-  "taskbar-alignment",
-  "taskbar-search",
-  "cursor",
+  "brightness",
   "night-light",
   "auto-hdr",
-  "mouse-settings",
-  "start-menu",
-  "brightness",
+  "text-scale",
+  "wallpaper",
   "auto-theme",
   "rainmeter",
   "rainmeter-skin",
-  "wallpaper",
+  "extensions",
+  "hidden-files",
+  "this-pc",
+  "explorer-quick-access",
+  "clipboard",
+  "cursor-size",
+  "cursor",
+  "mouse-speed",
+  "mouse-settings",
+  "taskbar-alignment",
+  "taskbar-search",
+  "start-menu",
+  "sound-settings",
   "equalizer",
 ];
+const wizardSections = {
+  theme: "Экран и оформление",
+  "accent-color": "Экран и оформление",
+  brightness: "Экран и оформление",
+  "night-light": "Экран и оформление",
+  "auto-hdr": "Экран и оформление",
+  "text-scale": "Экран и оформление",
+  wallpaper: "Экран и оформление",
+  "auto-theme": "Экран и оформление",
+  rainmeter: "Экран и оформление",
+  "rainmeter-skin": "Экран и оформление",
+  extensions: "Проводник",
+  "hidden-files": "Проводник",
+  "this-pc": "Проводник",
+  "explorer-quick-access": "Проводник",
+  clipboard: "Буфер обмена",
+  "cursor-size": "Курсор",
+  cursor: "Курсор",
+  "mouse-speed": "Мышь",
+  "mouse-settings": "Мышь",
+  "taskbar-alignment": "Панель задач",
+  "taskbar-search": "Панель задач",
+  "start-menu": "Меню «Пуск»",
+  "sound-settings": "Звук",
+  equalizer: "Звук",
+};
 let wizardSteps = [...allWizardSteps];
 let supportsWindows11Features = true;
 let detectedWindowsVersion = null;
+let explorerQuickAccessAvailable = false;
+let initialExplorerFolderIds = [];
 const windows11OnlyPages = new Set(["taskbar-alignment", "auto-hdr"]);
 const progressBar = stepIndicator.querySelector(".progress");
 const systemSettings = [
@@ -162,13 +212,17 @@ const customizableSettings = [
 progressBar.setAttribute("aria-valuemax", wizardSteps.length);
 let ready = false;
 let applying = false;
-let completed = false;
 let autoHdrInitial = null;
+let windowsDefaultTheme = windowElement.dataset.theme === "dark" ? "dark" : "light";
 let selectedWallpaper = null;
 let selectedCursor = null;
 let restoringProgress = true;
 let navigatedDuringRestore = false;
 let pageSaveQueue = Promise.resolve();
+let liveUpdateQueue = Promise.resolve();
+let liveUpdateTimer = null;
+let currentLivePlanIds = [];
+const touchedTweaks = new Set();
 let soundEnabled = true;
 let startupSoundPending = false;
 let soundError = "";
@@ -218,27 +272,43 @@ const translations = new Map(Object.entries({
   "Открывать проводник в разделе «Этот компьютер» вместо быстрого доступа?": "Open File Explorer to This PC instead of Quick access?",
   "Открывать «Этот компьютер»": "Open This PC",
   "Изменится начальный раздел проводника.": "This changes the default File Explorer location.",
+  "Какие папки закрепить?": "Which folders should be pinned?",
+  "Выберите папки для быстрого доступа в проводнике. Другие папки, закреплённые вручную, останутся нетронутыми.": "Choose folders for File Explorer Quick access. Other folders pinned manually will remain untouched.",
+  "Изменить папки быстрого доступа": "Change Quick Access folders",
+  "Без отметки Configer ничего не изменит.": "Configer will make no changes unless this is checked.",
+  "Рабочий стол": "Desktop",
+  "Документы": "Documents",
+  "Загрузки": "Downloads",
+  "Музыка": "Music",
+  "Изображения": "Pictures",
+  "Видео": "Videos",
+  "Папки быстрого доступа": "Quick Access folders",
+  "Не закреплять ни одну из этих папок": "Do not pin any of these folders",
   "Изменить размер текста?": "Change text size?",
-  "Настройте масштаб текста Windows. Снимите отметку или пропустите шаг, чтобы оставить без изменений.": "Adjust Windows text scaling. Uncheck the option or skip this step to leave it unchanged.",
+  "Настройте масштаб текста Windows. Изменение применится при нажатии «Далее».": "Adjust Windows text scaling. The change is applied when you select Next.",
   "Изменить размер текста": "Change text size",
   "Выберите масштаб от 100% до 225%.": "Choose a scale from 100% to 225%.",
   "Масштаб текста": "Text scale",
+  "Выбранный цвет": "Selected color",
+  "Пример кнопки": "Button preview",
   "Изменить размер указателя?": "Change pointer size?",
-  "Выберите размер указателя мыши Windows.": "Choose the size of the Windows mouse pointer.",
+  "Выберите размер указателя мыши Windows. Изменение применится при нажатии «Далее».": "Choose the size of the Windows mouse pointer. The change is applied when you select Next.",
   "Изменить размер указателя": "Change pointer size",
   "Доступны значения от 1 до 15.": "Values from 1 to 15 are available.",
   "Размер": "Size",
   "Изменить скорость мыши?": "Change mouse speed?",
-  "Настройте скорость перемещения указателя.": "Adjust pointer movement speed.",
+  "Настройте скорость перемещения указателя. Изменение применится при нажатии «Далее».": "Adjust pointer movement speed. The change is applied when you select Next.",
   "Изменить скорость указателя": "Change pointer speed",
   "Доступны значения от 1 до 20.": "Values from 1 to 20 are available.",
   "Скорость": "Speed",
+  "Так меняется скорость движения указателя": "See how pointer speed changes",
   "Как выровнять панель задач?": "How should the taskbar be aligned?",
-  "Выберите положение значков на панели задач Windows 11.": "Choose the icon position on the Windows 11 taskbar.",
+  "Выберите положение значков на панели задач Windows 11. Вы увидите пример ниже.": "Choose the icon position on the Windows 11 taskbar. See the preview below.",
   "Изменить выравнивание": "Change alignment",
-  "Проводник перезапустится для применения.": "File Explorer will restart to apply this change.",
+  "Выбранное положение применяется без открытия окна Проводника.": "The selected position is applied without opening a File Explorer window.",
   "По центру": "Centered",
   "Слева": "Left",
+  "Предпросмотр панели задач Windows 11": "Windows 11 taskbar preview",
   "Как отображать поиск?": "How should Search appear?",
   "Выберите, как отображать поиск Windows.": "Choose how Windows Search is displayed.",
   "Изменить отображение поиска": "Change Search appearance",
@@ -295,6 +365,9 @@ const translations = new Map(Object.entries({
   "Больше рекомендаций": "More recommendations",
   "Открыть параметры меню «Пуск»": "Open Start menu settings",
   "Изменить яркость?": "Change brightness?",
+  "Предпросмотр яркости": "Brightness preview",
+  "Уровень в предпросмотре": "Preview level",
+  "Ползунок показывает эффект; для изменения яркости откройте Twinkle Tray.": "This slider is a preview; open Twinkle Tray to change your display brightness.",
   "Twinkle Tray позволяет управлять яркостью совместимых мониторов и дисплеев.": "Twinkle Tray lets you control the brightness of compatible monitors and displays.",
   "Открыть страницу Twinkle Tray": "Open Twinkle Tray page",
   "Включить автопереключение темы?": "Enable automatic theme switching?",
@@ -323,16 +396,45 @@ const translations = new Map(Object.entries({
   "Windows вернула неверный идентификатор резервной копии.": "Windows returned an invalid backup identifier.",
   "Нет доступных резервных копий для отката": "No backups are available to revert.",
   "Начать заново": "Start over",
+  "Дополнительные действия": "More actions",
+  "Завершить настройку — остальное не менять": "Finish setup — leave everything else unchanged",
+  "Начать заново и отменить изменения": "Start over and revert changes",
+  "Перейти к настройке с ИИ": "Continue setup with AI",
+  "Донастроить с ИИ": "Fine-tune with AI",
+  "Перейти к началу раздела": "Jump to a section",
+  "Выберите раздел": "Choose a section",
+  "Выберите раздел для настройки": "Choose a section to configure",
+  "Открыть раздел": "Open section",
   "Что вы хотите изменить?": "What would you like to change?",
   "Подключение ИИ пока не настроено.": "AI integration is not configured yet.",
   "Ваше сообщение": "Your message",
   "Опишите, что изменить...": "Describe what you would like to change...",
   "ДОПОЛНИТЕЛЬНАЯ ПРОГРАММА": "OPTIONAL APP",
   "Настроить звук?": "Configure audio?",
+  "Настроить звук Windows?": "Configure Windows sound?",
+  "Откройте параметры устройств вывода и ввода, уровня громкости и микшера приложений.": "Open settings for output and input devices, volume, and the app mixer.",
+  "Открыть настройки звука Windows": "Open Windows sound settings",
   "Equalizer APO — отдельная программа для настройки системного звука. Она не устанавливается автоматически.": "Equalizer APO is a separate app for configuring system audio. It is not installed automatically.",
   "Открыть загрузку Equalizer APO": "Open Equalizer APO download",
   "К результату": "View results",
   "Тема Windows": "Windows theme",
+  "Параметры": "Settings",
+  "Главная": "Home",
+  "Персонализация": "Personalization",
+  "Режим Windows": "Windows mode",
+  "Предпросмотр темы Windows": "Windows theme preview",
+  "Светлая тема Windows": "Light Windows theme",
+  "Тёмная тема Windows": "Dark Windows theme",
+  "Предпросмотр текста": "Text preview",
+  "Настройки Windows станут удобнее для чтения.": "Windows settings will be easier to read.",
+  "Предпросмотр указателя": "Pointer preview",
+  "Предпросмотр ночного света": "Night light preview",
+  "Теплота предпросмотра": "Preview warmth",
+  "Передвиньте разделитель для сравнения": "Move the divider to compare",
+  "Без HDR": "Without HDR",
+  "Пример оформления рабочего стола с Rainmeter": "Example Rainmeter desktop",
+  "Скин Mond: дата, часы, музыка и виджеты рабочего стола": "Mond skin: date, clock, music, and desktop widgets",
+  "Выбранные настройки применены; остальные параметры не менялись. Здесь можно проверить результат или отменить изменения.": "Selected settings have been applied; all others were left unchanged. Review the result or revert changes here.",
   "История буфера обмена (Win + V)": "Clipboard history (Win + V)",
   "Открывать проводник в разделе «Этот компьютер»": "Open File Explorer to This PC",
   "Недавние элементы в меню «Пуск»": "Recent items in the Start menu",
@@ -343,6 +445,15 @@ const translations = new Map(Object.entries({
   "Стандартный Windows": "Default Windows",
   "Не менять": "Leave unchanged",
   "Расширения файлов": "File extensions",
+  "РАЗДЕЛ НАСТРОЙКИ": "SETTINGS SECTION",
+  "Экран и оформление": "Display & appearance",
+  "Проводник": "File Explorer",
+  "Буфер обмена": "Clipboard",
+  "Курсор": "Cursor",
+  "Мышь": "Mouse",
+  "Панель задач": "Taskbar",
+  "Меню «Пуск»": "Start menu",
+  "Звук": "Sound",
   "Показывать": "Show",
   "Включить": "Enable",
   "Выключить": "Disable",
@@ -403,6 +514,8 @@ const translatableAttributes = ["aria-label", "title", "placeholder"];
 function translatedPhrase(text) {
   if (translations.has(text)) return translations.get(text);
   const dynamicPrefixes = [
+    [/^Не удалось получить состояние папок быстрого доступа: /, "Could not read Quick Access folder state: "],
+    [/^Настройки применены, но не удалось обновить оболочку Windows: /, "Settings were applied, but Windows could not refresh the shell: "],
     [/^Не удалось сохранить страницу: /, "Could not save page: "],
     [/^Не удалось выбрать изображение: /, "Could not choose image: "],
     [/^Не удалось выбрать курсор: /, "Could not choose cursor: "],
@@ -547,6 +660,7 @@ function configureWindowsFeatures(supportsWindows11) {
   wizardSteps = allWizardSteps.filter(
     (name) => supportsWindows11Features || !windows11OnlyPages.has(name),
   );
+  populateSectionNavigation();
   progressBar.setAttribute("aria-valuemax", wizardSteps.length);
   document.getElementById("windows-11-start-layout").hidden =
     !supportsWindows11Features;
@@ -558,6 +672,31 @@ function configureWindowsFeatures(supportsWindows11) {
   ) {
     showPage(activePage.dataset.page, false, 1);
   }
+}
+
+function populateSectionNavigation() {
+  const sectionStarts = new Map();
+  wizardSteps.forEach((pageName) => {
+    const sectionName = wizardSections[pageName];
+    if (sectionName && !sectionStarts.has(sectionName)) {
+      sectionStarts.set(sectionName, pageName);
+    }
+  });
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  placeholder.textContent = "Выберите раздел";
+  sectionNavigationSelect.replaceChildren(placeholder);
+  sectionStarts.forEach((pageName, sectionName) => {
+    const option = document.createElement("option");
+    option.value = pageName;
+    option.textContent = sectionName;
+    sectionNavigationSelect.append(option);
+  });
+  translateTree(sectionNavigationSelect);
+  openSectionButton.disabled = !sectionNavigationSelect.value;
 }
 
 function renderWindowsVersionInfo() {
@@ -593,6 +732,31 @@ function resolvePageTarget(name, direction) {
   return direction > 0 ? "summary" : "welcome";
 }
 
+let sectionIntroTimeout;
+
+sectionIntro.addEventListener("cancel", (event) => {
+  event.preventDefault();
+});
+
+function hideSectionIntro() {
+  clearTimeout(sectionIntroTimeout);
+  if (sectionIntro.open) sectionIntro.close();
+  sectionIntro.setAttribute("aria-hidden", "true");
+  sectionIntro.classList.remove("is-visible");
+}
+
+function showSectionIntro(title) {
+  hideSectionIntro();
+  sectionIntroTitle.textContent = title;
+  translateTree(sectionIntro);
+  sectionIntro.setAttribute("aria-hidden", "false");
+  sectionIntro.showModal();
+  sectionIntro.classList.remove("is-visible");
+  void sectionIntro.offsetWidth;
+  sectionIntro.classList.add("is-visible");
+  sectionIntroTimeout = setTimeout(hideSectionIntro, 1500);
+}
+
 async function updateRollbackButton() {
   const planId = await window.pywebview.api.get_latest_rollback_plan();
   if (planId !== null && typeof planId !== "string") {
@@ -611,6 +775,13 @@ function showPage(name, persist = true, direction = 1) {
   }
   if (persist && restoringProgress) navigatedDuringRestore = true;
   const previousPage = pages.find((page) => page.classList.contains("active"));
+  const previousSection = previousPage
+    ? wizardSections[previousPage.dataset.page]
+    : null;
+  if (name === "chat" && previousPage) {
+    document.querySelector(".chat-back").dataset.back =
+      previousPage.dataset.page;
+  }
 
   pages.forEach((page) => {
     const active = page === targetPage;
@@ -624,7 +795,10 @@ function showPage(name, persist = true, direction = 1) {
   const step = wizardSteps.indexOf(name);
   const isWizardStep = step !== -1;
   stepIndicator.hidden = !isWizardStep;
+  wizardUtilityActions.hidden = !isWizardStep;
   if (isWizardStep) {
+    targetPage.append(wizardUtilityActions);
+    wizardUtilityActions.open = false;
     stepCounter.textContent = `${step + 1}/${wizardSteps.length}`;
     progressFill.style.width = `${((step + 1) / wizardSteps.length) * 100}%`;
     progressBar.setAttribute("aria-valuenow", step + 1);
@@ -632,29 +806,64 @@ function showPage(name, persist = true, direction = 1) {
   status.textContent = "";
   if (name === "summary") renderSummary();
   if (name === "wallpaper") updateWallpaperName();
+  hideSectionIntro();
+  const nextSection = wizardSections[name];
+  if (
+    persist
+    && nextSection
+    && nextSection !== previousSection
+  ) {
+    showSectionIntro(nextSection);
+  }
   if (persist && previousPage && previousPage !== targetPage) playPageTransitionSound();
   if (persist && ready) savePage(name);
 }
 
 function selectedSettings() {
-  const theme = themeInputs.find((input) => input.checked)?.value;
+  const theme = touchedTweaks.has("theme")
+    ? themeInputs.find((input) => input.checked)?.value
+    : null;
   const settings = theme ? [theme] : [];
   const values = {};
   if (
+    touchedTweaks.has("auto_hdr")
+    &&
     autoHdrInitial !== null
     && autoHdrInput.checked !== autoHdrInitial
   ) {
     settings.push("auto_hdr");
     values.auto_hdr = autoHdrInput.checked;
   }
-  if (document.getElementById("show-extensions").checked) {
+  if (
+    touchedTweaks.has("show_extensions")
+    && document.getElementById("show-extensions").checked
+  ) {
     settings.push("show_extensions");
   }
   systemSettings.forEach(([inputId, , tweakId]) => {
-    if (document.getElementById(inputId).checked) settings.push(tweakId);
+    if (
+      touchedTweaks.has(tweakId)
+      && document.getElementById(inputId).checked
+    ) {
+      settings.push(tweakId);
+    }
   });
+  if (
+    touchedTweaks.has("explorer_quick_access")
+    && explorerQuickAccessInput.checked
+  ) {
+    settings.push("explorer_quick_access");
+    values.explorer_quick_access = explorerFolderInputs
+      .filter((input) => input.checked)
+      .map((input) => input.dataset.quickAccessFolder);
+  }
   customizableSettings.forEach((setting) => {
-    if (!document.getElementById(setting.enabledId).checked) return;
+    if (
+      !touchedTweaks.has(setting.id)
+      || !document.getElementById(setting.enabledId).checked
+    ) {
+      return;
+    }
     settings.push(setting.id);
     const value = document.getElementById(setting.valueId).value;
     if (setting.type === "color") {
@@ -664,11 +873,19 @@ function selectedSettings() {
     }
   });
   const cursorMode = document.getElementById("cursor-mode").value;
-  if (cursorMode !== "unchanged") {
+  if (
+    touchedTweaks.has("custom_cursor")
+    && cursorMode === "standard"
+  ) {
     settings.push("custom_cursor");
-    values.custom_cursor = cursorMode === "standard"
-      ? "__windows_default__"
-      : selectedCursor;
+    values.custom_cursor = "__windows_default__";
+  } else if (
+    touchedTweaks.has("custom_cursor")
+    && cursorMode === "custom"
+    && selectedCursor
+  ) {
+    settings.push("custom_cursor");
+    values.custom_cursor = selectedCursor;
   }
   return { ids: settings, values };
 }
@@ -696,6 +913,9 @@ function settingRow(label, control, description) {
 
 function renderSummary() {
   settingsList.replaceChildren();
+  document.getElementById("summary-title").textContent = "Настройка завершена!";
+  document.getElementById("summary-description").textContent =
+    "Выбранные настройки применены; остальные параметры не менялись. Здесь можно проверить результат или отменить изменения.";
 
   const theme = themeInputs.find((input) => input.checked)?.value;
   const themeGroup = document.createElement("div");
@@ -720,7 +940,8 @@ function renderSummary() {
       themeInputs.forEach((input) => {
         input.checked = value !== "unchanged" && input.value === value;
       });
-      markSettingsChanged();
+      markSettingsChanged(["theme"]);
+      updateVisualPreviews();
       renderSummary();
     });
     themeGroup.append(choice);
@@ -734,7 +955,7 @@ function renderSummary() {
   extensionsToggle.setAttribute("aria-label", "Показывать расширения файлов");
   extensionsToggle.addEventListener("change", () => {
     document.getElementById("show-extensions").checked = extensionsToggle.checked;
-    markSettingsChanged();
+    markSettingsChanged(["show_extensions"]);
     renderSummary();
   });
   settingRow(
@@ -743,7 +964,7 @@ function renderSummary() {
     extensionsToggle.checked ? "Показывать" : "Оставить без изменений",
   );
 
-  systemSettings.forEach(([inputId, label]) => {
+  systemSettings.forEach(([inputId, label, tweakId]) => {
     const source = document.getElementById(inputId);
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
@@ -752,11 +973,38 @@ function renderSummary() {
     toggle.setAttribute("aria-label", label);
     toggle.addEventListener("change", () => {
       source.checked = toggle.checked;
-      markSettingsChanged();
+      markSettingsChanged([tweakId]);
       renderSummary();
     });
     settingRow(label, toggle, toggle.checked ? "Включить" : "Не менять");
   });
+
+  const explorerQuickAccessToggle = document.createElement("input");
+  explorerQuickAccessToggle.type = "checkbox";
+  explorerQuickAccessToggle.checked = explorerQuickAccessInput.checked;
+  explorerQuickAccessToggle.disabled = applying || !explorerQuickAccessAvailable;
+  explorerQuickAccessToggle.setAttribute(
+    "aria-label",
+    "Изменить папки быстрого доступа",
+  );
+  explorerQuickAccessToggle.addEventListener("change", () => {
+    explorerQuickAccessInput.checked = explorerQuickAccessToggle.checked;
+    explorerFolderInputs.forEach((input) => {
+      input.disabled = applying || !explorerQuickAccessToggle.checked;
+    });
+    markSettingsChanged(["explorer_quick_access"]);
+    renderSummary();
+  });
+  const selectedExplorerFolders = explorerFolderInputs
+    .filter((input) => input.checked)
+    .map((input) => input.closest("label").querySelector("strong").textContent);
+  settingRow(
+    "Папки быстрого доступа",
+    explorerQuickAccessToggle,
+    explorerQuickAccessToggle.checked
+      ? selectedExplorerFolders.join(", ") || "Не закреплять ни одну из этих папок"
+      : "Не менять",
+  );
 
   const autoHdrToggle = document.createElement("input");
   autoHdrToggle.type = "checkbox";
@@ -765,7 +1013,7 @@ function renderSummary() {
   autoHdrToggle.setAttribute("aria-label", "Включить Auto HDR");
   autoHdrToggle.addEventListener("change", () => {
     autoHdrInput.checked = autoHdrToggle.checked;
-    markSettingsChanged();
+    markSettingsChanged(["auto_hdr"]);
     renderSummary();
   });
   settingRow(
@@ -807,7 +1055,7 @@ function renderSummary() {
         sourceValue.value = valueControl.value;
         output.textContent = `${valueControl.value}${setting.unit || ""}`;
         detail.textContent = `Установить: ${output.textContent}`;
-        markSettingsChanged();
+        markSettingsChanged([setting.id]);
       });
     } else if (setting.type === "color") {
       valueControl.type = "color";
@@ -821,7 +1069,7 @@ function renderSummary() {
         output.textContent = valueControl.value;
         detail.textContent = `Установить: ${valueControl.value}`;
         updateAccentColor();
-        markSettingsChanged();
+        markSettingsChanged([setting.id]);
       });
     } else {
       setting.choices.forEach(([value, label]) => {
@@ -835,7 +1083,7 @@ function renderSummary() {
       valueControl.addEventListener("change", () => {
         sourceValue.value = valueControl.value;
         detail.textContent = `Установить: ${valueControl.selectedOptions[0].textContent}`;
-        markSettingsChanged();
+        markSettingsChanged([setting.id]);
       });
     }
     const currentDescription = () => {
@@ -853,7 +1101,7 @@ function renderSummary() {
       sourceToggle.checked = toggle.checked;
       valueControl.disabled = applying || !toggle.checked;
       detail.textContent = currentDescription();
-      markSettingsChanged();
+      markSettingsChanged([setting.id]);
     });
   });
 
@@ -876,7 +1124,7 @@ function renderSummary() {
   cursorMode.addEventListener("change", () => {
     document.getElementById("cursor-mode").value = cursorMode.value;
     updateCursorName();
-    markSettingsChanged();
+    markSettingsChanged(["custom_cursor"]);
     renderSummary();
   });
   cursorActions.append(cursorMode);
@@ -914,7 +1162,7 @@ function renderSummary() {
     clearButton.disabled = applying;
     clearButton.addEventListener("click", () => {
       selectedWallpaper = null;
-      markSettingsChanged();
+      markSettingsChanged(["wallpaper"]);
       renderSummary();
     });
     wallpaperActions.append(clearButton);
@@ -925,27 +1173,94 @@ function renderSummary() {
     selectedWallpaper ? fileName(selectedWallpaper) : "Оставить без изменений",
   );
 
-  applyButton.disabled = !ready || applying;
   translateTree(settingsList);
 }
 
-function markSettingsChanged() {
-  if (!completed) return;
-  completed = false;
-  document.getElementById("summary-title").textContent = "Проверьте настройки";
-  document.getElementById("summary-description").textContent =
-    "Настройки изменены. Примените их или вернитесь к предыдущим шагам.";
-  applyButton.hidden = false;
-  applyButton.textContent = "Применить изменения";
-  status.textContent = "";
+function scheduleLiveSettingsApply() {
+  if (!ready) return;
+  clearTimeout(liveUpdateTimer);
+  liveUpdateTimer = setTimeout(() => {
+    liveUpdateTimer = null;
+    enqueueLiveSettingsApply();
+  }, 180);
 }
 
-function startOver() {
-  if (applying) return;
+function enqueueLiveSettingsApply() {
+  liveUpdateQueue = liveUpdateQueue
+    .then(() => applyLiveSettings())
+    .catch((error) => {
+      status.textContent =
+        `Не удалось применить изменения: ${error.message || error}`;
+      return false;
+    });
+  return liveUpdateQueue;
+}
+
+async function flushLiveSettingsApply() {
+  if (!ready) return true;
+  clearTimeout(liveUpdateTimer);
+  liveUpdateTimer = null;
+  return enqueueLiveSettingsApply();
+}
+
+async function applyLiveSettings() {
+  if (!ready || applying) return false;
+  const selection = selectedSettings();
+  const customCursorMissing =
+    touchedTweaks.has("custom_cursor")
+    && document.getElementById("cursor-mode").value === "custom"
+    && !selectedCursor;
+  status.textContent = "Применение настроек...";
+  try {
+    const result = await window.pywebview.api.apply_live_settings(
+      selection.ids,
+      selectedWallpaper,
+      Object.keys(selection.values).length ? selection.values : null,
+    );
+    if (
+      !result
+      || typeof result.message !== "string"
+      || !Array.isArray(result.plan_ids)
+      || result.plan_ids.some((planId) => typeof planId !== "string")
+    ) {
+      throw new Error("Windows вернула неверный результат применения настроек.");
+    }
+    currentLivePlanIds = [...result.plan_ids];
+    status.textContent = customCursorMissing
+      ? `${result.message} Выберите файл курсора .cur или .ani.`
+      : result.message;
+    try {
+      await updateRollbackButton();
+    } catch (error) {
+      status.textContent +=
+        ` Не удалось проверить резервные копии: ${error.message || error}`;
+    }
+    return true;
+  } catch (error) {
+    status.textContent =
+      `Не удалось применить изменения: ${error.message || error}`;
+    try {
+      currentLivePlanIds = await window.pywebview.api.get_live_plan_ids();
+      await updateRollbackButton();
+    } catch (rollbackError) {
+      status.textContent +=
+        ` Не удалось проверить резервные копии: ${rollbackError.message || rollbackError}`;
+    }
+    return false;
+  }
+}
+
+function markSettingsChanged(tweakIds = []) {
+  tweakIds.forEach((tweakId) => touchedTweaks.add(tweakId));
+  status.textContent = "";
+  if (tweakIds.length) scheduleLiveSettingsApply();
+}
+
+function resetWizardSelections() {
   themeInputs.forEach((input) => {
     input.checked = false;
   });
-  document.getElementById("show-extensions").checked = true;
+  document.getElementById("show-extensions").checked = false;
   systemSettings.forEach(([inputId]) => {
     document.getElementById(inputId).checked = false;
   });
@@ -955,20 +1270,61 @@ function startOver() {
     document.getElementById(setting.valueId).disabled = true;
   });
   document.getElementById("cursor-mode").value = "unchanged";
+  explorerQuickAccessInput.checked = false;
+  explorerFolderInputs.forEach((input) => {
+    input.checked = initialExplorerFolderIds.includes(
+      input.dataset.quickAccessFolder,
+    );
+    input.disabled = true;
+  });
   if (autoHdrInitial !== null) autoHdrInput.checked = autoHdrInitial;
   selectedWallpaper = null;
   selectedCursor = null;
-  completed = false;
-  document.getElementById("summary-title").textContent = "Проверьте настройки";
-  document.getElementById("summary-description").textContent =
-    "Настройки можно изменить здесь или вернуться к предыдущим шагам.";
-  applyButton.hidden = false;
-  applyButton.textContent = "Применить настройки";
+  touchedTweaks.clear();
+  currentLivePlanIds = [];
+  nightLightIntensity.value = "40";
+  hdrComparisonPosition.value = "50";
+  document.getElementById("accent-color-enabled").checked = false;
+  document.getElementById("accent-color").value = "#0078d7";
   updateWallpaperName();
   updateCursorName();
   updateRangeLabels();
   updateAccentColor();
+  renderSummary();
+}
+
+async function startOver() {
+  if (applying || !ready) return;
+  const confirmation = interfaceLanguage === "ru"
+    ? "Отменить все изменения, внесённые Configer, и начать мастер заново?"
+    : "Revert all changes made by Configer and start the wizard over?";
+  if (!window.confirm(confirmation)) return;
+  clearTimeout(liveUpdateTimer);
+  liveUpdateTimer = null;
+  await liveUpdateQueue;
+  applying = true;
+  try {
+    await window.pywebview.api.reset_live_settings();
+  } catch (error) {
+    status.textContent =
+      `Не удалось отменить текущие изменения: ${error.message || error}`;
+    return;
+  } finally {
+    applying = false;
+  }
+  resetWizardSelections();
+  try {
+    await updateRollbackButton();
+  } catch (error) {
+    status.textContent =
+      `Не удалось проверить резервные копии: ${error.message || error}`;
+  }
   showPage("welcome");
+}
+
+async function finishWizard() {
+  if (!await flushLiveSettingsApply()) return;
+  showPage("summary");
 }
 
 function fileName(path) {
@@ -996,6 +1352,56 @@ function updateRangeLabels() {
     document.getElementById(`${setting.valueId}-value`).textContent =
       `${value}${setting.unit || ""}`;
   });
+  updateVisualPreviews();
+}
+
+function updateVisualPreviews() {
+  const selectedTheme = themeInputs.find((input) => input.checked)?.value;
+  const previewTheme = selectedTheme === "dark_theme"
+    ? "dark"
+    : selectedTheme === "light_theme" ? "light" : windowsDefaultTheme;
+  themePreview.dataset.theme = previewTheme;
+  themePreviewLabel.textContent = previewTheme === "dark"
+    ? "Тёмная тема Windows"
+    : "Светлая тема Windows";
+
+  const textScale = Number(document.getElementById("text-scale").value);
+  textScalePreviewText.style.fontSize = `${14 * textScale / 100}px`;
+
+  const cursorSize = Number(document.getElementById("cursor-size").value);
+  const cursorWidth = 24 + ((cursorSize - 1) / 14) * 48;
+  cursorPreview.style.width = `${cursorWidth}px`;
+  cursorPreview.style.height = `${cursorWidth * 1.25}px`;
+
+  const nightLightValue = Number(nightLightIntensity.value);
+  nightLightPreview.style.setProperty(
+    "--night-warmth",
+    `${nightLightValue / 100}`,
+  );
+  document.getElementById("night-light-intensity-value").textContent =
+    `${nightLightValue}%`;
+
+  const hdrPosition = Number(hdrComparisonPosition.value);
+  hdrComparison.style.setProperty("--hdr-split", `${hdrPosition}%`);
+  document.getElementById("hdr-comparison-position-value").textContent =
+    `${hdrPosition}%`;
+
+  const mouseSpeed = Number(document.getElementById("mouse-speed").value);
+  mouseSpeedPreview.style.setProperty(
+    "--mouse-speed-duration",
+    `${1900 - (mouseSpeed - 1) * 80}ms`,
+  );
+  taskbarPreviewIcons.dataset.alignment =
+    document.getElementById("taskbar-alignment").value === "0"
+      ? "left"
+      : "center";
+  const brightness = Number(brightnessPreviewLevel.value);
+  brightnessPreview.style.setProperty(
+    "--brightness-level",
+    `${brightness / 100}`,
+  );
+  document.getElementById("brightness-preview-value").textContent =
+    `${brightness}%`;
 }
 
 function updateAccentColor() {
@@ -1005,13 +1411,15 @@ function updateAccentColor() {
   );
 }
 
+updateVisualPreviews();
+
 async function chooseWallpaper() {
   if (!ready || applying) return;
   try {
     const path = await window.pywebview.api.choose_wallpaper();
     if (path) {
       selectedWallpaper = path;
-      markSettingsChanged();
+      markSettingsChanged(["wallpaper"]);
       status.textContent = `Выбраны обои: ${fileName(path)}`;
       updateWallpaperName();
       renderSummary();
@@ -1027,7 +1435,7 @@ async function chooseCursor() {
     const path = await window.pywebview.api.choose_cursor();
     if (path) {
       selectedCursor = path;
-      markSettingsChanged();
+      markSettingsChanged(["custom_cursor"]);
       updateCursorName();
       renderSummary();
       status.textContent = `Выбран курсор: ${fileName(path)}`;
@@ -1038,21 +1446,36 @@ async function chooseCursor() {
 }
 
 document.querySelectorAll("[data-next]").forEach((button) => {
-  button.addEventListener("click", () => {
-    if (button.dataset.next === "accent-color" && !themeInputs.some((input) => input.checked)) {
-      status.textContent = "Сначала выберите тему.";
-      return;
-    }
+  button.addEventListener("click", async () => {
+    if (!await flushLiveSettingsApply()) return;
     showPage(button.dataset.next, true, 1);
   });
 });
 
+sectionNavigationSelect.addEventListener("change", () => {
+  openSectionButton.disabled = !sectionNavigationSelect.value;
+});
+
+openSectionButton.addEventListener("click", async () => {
+  const pageName = sectionNavigationSelect.value;
+  if (!pageName || !await flushLiveSettingsApply()) return;
+  showPage(pageName);
+});
+
+document.getElementById("finish-wizard-button").addEventListener(
+  "click",
+  finishWizard,
+);
+document.getElementById("wizard-start-over-button").addEventListener(
+  "click",
+  startOver,
+);
 document.querySelectorAll("[data-back]").forEach((button) => {
   button.addEventListener("click", () => showPage(button.dataset.back, true, -1));
 });
 
 document.querySelectorAll("[data-skip]").forEach((button) => {
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     const currentPage = button.closest(".page").dataset.page;
     const tweakIdsByPage = {
       "text-scale": ["text_scale"],
@@ -1078,35 +1501,55 @@ document.querySelectorAll("[data-skip]").forEach((button) => {
         themeInputs.forEach((input) => {
           input.checked = false;
         });
+        tweakIds.push("theme");
         break;
       case "extensions":
         document.getElementById("show-extensions").checked = false;
+        tweakIds.push("show_extensions");
         break;
       case "hidden-files":
         document.getElementById("show-hidden-files").checked = false;
+        tweakIds.push("show_hidden_files");
         break;
       case "clipboard":
         document.getElementById("clipboard-history").checked = false;
+        tweakIds.push("clipboard_history");
         break;
       case "this-pc":
         document.getElementById("explorer-this-pc").checked = false;
+        tweakIds.push("explorer_this_pc");
+        break;
+      case "explorer-quick-access":
+        explorerQuickAccessInput.checked = false;
+        tweakIds.push("explorer_quick_access");
+        explorerFolderInputs.forEach((input) => {
+          input.checked = initialExplorerFolderIds.includes(
+            input.dataset.quickAccessFolder,
+          );
+          input.disabled = true;
+        });
         break;
       case "cursor":
         document.getElementById("cursor-mode").value = "unchanged";
         selectedCursor = null;
+        tweakIds.push("custom_cursor");
         updateCursorName();
         break;
       case "auto-hdr":
         if (autoHdrInitial !== null) autoHdrInput.checked = autoHdrInitial;
+        tweakIds.push("auto_hdr");
         break;
       case "wallpaper":
         selectedWallpaper = null;
+        tweakIds.push("wallpaper");
         updateWallpaperName();
         break;
     }
 
-    markSettingsChanged();
+    markSettingsChanged(tweakIds);
+    updateVisualPreviews();
     updateRangeLabels();
+    if (!await flushLiveSettingsApply()) return;
     const currentStep = wizardSteps.indexOf(currentPage);
     showPage(wizardSteps[currentStep + 1] || "summary");
   });
@@ -1129,92 +1572,54 @@ document.getElementById("wallpaper-button").addEventListener("click", chooseWall
 document.getElementById("cursor-button").addEventListener("click", chooseCursor);
 document.getElementById("cursor-mode").addEventListener("change", () => {
   updateCursorName();
-  markSettingsChanged();
+  markSettingsChanged(["custom_cursor"]);
   renderSummary();
 });
 document.getElementById("start-over-button").addEventListener("click", startOver);
 
 rollbackButton.addEventListener("click", async () => {
   if (!ready || applying) return;
+  clearTimeout(liveUpdateTimer);
+  liveUpdateTimer = null;
+  await liveUpdateQueue;
+  let latestPlanId;
+  try {
+    latestPlanId = await window.pywebview.api.get_latest_rollback_plan();
+    if (latestPlanId !== null && typeof latestPlanId !== "string") {
+      throw new Error("Windows вернула неверный идентификатор резервной копии.");
+    }
+  } catch (error) {
+    status.textContent =
+      `Не удалось проверить резервные копии: ${error.message || error}`;
+    return;
+  }
   const message = interfaceLanguage === "ru"
     ? "Откатить последние настройки Windows? Это вернёт значения из сохранённой резервной копии."
     : "Revert the latest Windows settings? This restores values from the saved backup.";
   if (!window.confirm(message)) return;
 
   rollbackButton.disabled = true;
+  applying = true;
+  renderSummary();
   try {
     status.textContent = interfaceLanguage === "ru"
       ? "Выполняется откат настроек..."
       : "Reverting settings...";
     status.textContent = await window.pywebview.api.revert_latest_settings();
+    if (currentLivePlanIds.includes(latestPlanId)) {
+      resetWizardSelections();
+    }
   } catch (error) {
     status.textContent = `Не удалось выполнить откат: ${error.message || error}`;
   } finally {
+    applying = false;
+    renderSummary();
     try {
       await updateRollbackButton();
     } catch (error) {
       rollbackButton.hidden = true;
       status.textContent = `Не удалось проверить резервные копии: ${error.message || error}`;
     }
-  }
-});
-
-applyButton.addEventListener("click", async () => {
-  if (!ready || applying) return;
-  const selection = selectedSettings();
-  if (
-    document.getElementById("cursor-mode").value === "custom"
-    && !selectedCursor
-  ) {
-    status.textContent = "Выберите файл курсора .cur или .ani.";
-    return;
-  }
-  if (!selection.ids.length && !selectedWallpaper) {
-    completed = true;
-    document.getElementById("summary-title").textContent = "Настройка завершена!";
-    document.getElementById("summary-description").textContent =
-      "Все параметры оставлены по умолчанию.";
-    applyButton.hidden = true;
-    status.textContent = "Настройка завершена!";
-    return;
-  }
-  applying = true;
-  document.querySelectorAll("button, input, select").forEach((control) => {
-    control.disabled = true;
-  });
-  status.textContent = "Применение настроек...";
-  try {
-    const result = await window.pywebview.api.apply_settings(
-      selection.ids,
-      selectedWallpaper,
-      Object.keys(selection.values).length ? selection.values : null,
-    );
-    completed = true;
-    document.getElementById("summary-title").textContent = "Настройка завершена!";
-    document.getElementById("summary-description").textContent = result;
-    applyButton.hidden = true;
-    status.textContent = "Все выбранные настройки успешно применены.";
-    try {
-      await updateRollbackButton();
-    } catch (error) {
-      status.textContent =
-        `Настройки применены, но не удалось проверить резервные копии: ${error.message || error}`;
-    }
-  } catch (error) {
-    status.textContent = `Не удалось применить настройки: ${error.message || error}`;
-  } finally {
-    applying = false;
-    document.querySelectorAll("button, input, select").forEach((control) => {
-      control.disabled = false;
-    });
-    customizableSettings.forEach((setting) => {
-      document.getElementById(setting.valueId).disabled =
-        !document.getElementById(setting.enabledId).checked;
-    });
-    autoHdrInput.disabled = autoHdrInitial === null;
-    updateCursorName();
-    renderSummary();
-    if (completed) applyButton.hidden = true;
   }
 });
 
@@ -1229,7 +1634,10 @@ languageToggle.addEventListener("click", () => {
   renderSummary();
 });
 
-autoHdrInput.addEventListener("change", markSettingsChanged);
+autoHdrInput.addEventListener("change", () => {
+  markSettingsChanged(["auto_hdr"]);
+  renderSummary();
+});
 
 soundToggle.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
@@ -1245,16 +1653,30 @@ soundToggle.addEventListener("click", () => {
 });
 
 themeInputs.forEach((input) => input.addEventListener("change", () => {
-  markSettingsChanged();
+  markSettingsChanged(["theme"]);
+  updateVisualPreviews();
   renderSummary();
 }));
 document.getElementById("show-extensions").addEventListener("change", () => {
-  markSettingsChanged();
+  markSettingsChanged(["show_extensions"]);
   renderSummary();
 });
-systemSettings.forEach(([inputId]) => {
+systemSettings.forEach(([inputId, , tweakId]) => {
   document.getElementById(inputId).addEventListener("change", () => {
-    markSettingsChanged();
+    markSettingsChanged([tweakId]);
+    renderSummary();
+  });
+});
+explorerQuickAccessInput.addEventListener("change", () => {
+  explorerFolderInputs.forEach((input) => {
+    input.disabled = applying || !explorerQuickAccessInput.checked;
+  });
+  markSettingsChanged(["explorer_quick_access"]);
+  renderSummary();
+});
+explorerFolderInputs.forEach((input) => {
+  input.addEventListener("change", () => {
+    markSettingsChanged(["explorer_quick_access"]);
     renderSummary();
   });
 });
@@ -1263,17 +1685,22 @@ customizableSettings.forEach((setting) => {
   const value = document.getElementById(setting.valueId);
   enabled.addEventListener("change", () => {
     value.disabled = !enabled.checked;
-    markSettingsChanged();
+    if (setting.type === "color") updateAccentColor();
+    markSettingsChanged([setting.id]);
   });
   value.addEventListener("input", () => {
     updateRangeLabels();
     if (setting.type === "color") updateAccentColor();
-    markSettingsChanged();
+    markSettingsChanged([setting.id]);
   });
   value.addEventListener("change", () => {
-    markSettingsChanged();
+    updateVisualPreviews();
+    markSettingsChanged([setting.id]);
   });
 });
+nightLightIntensity.addEventListener("input", updateVisualPreviews);
+hdrComparisonPosition.addEventListener("input", updateVisualPreviews);
+brightnessPreviewLevel.addEventListener("input", updateVisualPreviews);
 
 window.addEventListener("pywebviewready", async () => {
   ready = true;
@@ -1299,6 +1726,35 @@ window.addEventListener("pywebviewready", async () => {
   renderWindowsVersionInfo();
 
   try {
+    const pinnedFolders =
+      await window.pywebview.api.get_explorer_quick_access_folders();
+    const folderIds = explorerFolderInputs.map(
+      (input) => input.dataset.quickAccessFolder,
+    );
+    if (
+      !Array.isArray(pinnedFolders)
+      || pinnedFolders.some((folderId) => !folderIds.includes(folderId))
+      || new Set(pinnedFolders).size !== pinnedFolders.length
+    ) {
+      throw new Error("Windows вернула неверный список папок быстрого доступа.");
+    }
+    explorerFolderInputs.forEach((input) => {
+      input.checked = pinnedFolders.includes(input.dataset.quickAccessFolder);
+    });
+    initialExplorerFolderIds = [...pinnedFolders];
+    explorerQuickAccessAvailable = true;
+    explorerQuickAccessInput.disabled = false;
+  } catch (error) {
+    explorerQuickAccessInput.disabled = true;
+    explorerFolderInputs.forEach((input) => {
+      input.disabled = true;
+    });
+    startupErrors.push(
+      `Не удалось получить состояние папок быстрого доступа: ${error.message || error}`,
+    );
+  }
+
+  try {
     await updateRollbackButton();
   } catch (error) {
     startupErrors.push(`Не удалось проверить резервные копии: ${error.message || error}`);
@@ -1309,7 +1765,9 @@ window.addEventListener("pywebviewready", async () => {
     if (windowsTheme !== "light" && windowsTheme !== "dark") {
       throw new Error(`Неизвестная тема Windows: ${windowsTheme}`);
     }
-    document.querySelector(".window").dataset.theme = windowsTheme;
+    windowsDefaultTheme = windowsTheme;
+    windowElement.dataset.theme = windowsTheme;
+    updateVisualPreviews();
   } catch (error) {
     startupErrors.push(`Не удалось определить тему Windows: ${error.message || error}`);
   }
@@ -1350,6 +1808,7 @@ window.addEventListener("pywebviewready", async () => {
     ? startupErrors.join(" ")
     : soundError;
   renderSummary();
+  if (touchedTweaks.size) scheduleLiveSettingsApply();
 });
 
 window.addEventListener("error", (event) => {

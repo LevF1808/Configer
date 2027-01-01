@@ -1,0 +1,169 @@
+import re
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+
+UI_DIR = Path(__file__).parents[1] / "ui"
+
+
+class WizardNavigationParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.page_ids = set()
+        self.current_page = None
+        self.next_pages = {}
+        self.back_pages = {}
+
+    def handle_starttag(self, tag, attributes):
+        attributes = dict(attributes)
+        if tag == "section" and "data-page" in attributes:
+            self.current_page = attributes["data-page"]
+            self.page_ids.add(self.current_page)
+        if self.current_page and "data-next" in attributes:
+            self.next_pages.setdefault(self.current_page, []).append(
+                attributes["data-next"]
+            )
+        if self.current_page and "data-back" in attributes:
+            self.back_pages[self.current_page] = attributes["data-back"]
+
+    def handle_endtag(self, tag):
+        if tag == "section":
+            self.current_page = None
+
+
+class WizardFlowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.parser = WizardNavigationParser()
+        cls.parser.feed((UI_DIR / "index.html").read_text(encoding="utf-8"))
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+        match = re.search(
+            r"const allWizardSteps = \[(.*?)\];",
+            app_js,
+            flags=re.DOTALL,
+        )
+        if not match:
+            raise AssertionError("Wizard step list was not found")
+        cls.steps = re.findall(r'"([^"]+)"', match.group(1))
+
+    def test_wizard_step_order_keeps_related_settings_together(self):
+        page_ids = self.parser.page_ids - {"welcome", "summary", "chat"}
+        self.assertEqual(set(self.steps), page_ids)
+
+        for related_steps in (
+            [
+                "theme",
+                "accent-color",
+                "brightness",
+                "night-light",
+                "auto-hdr",
+                "text-scale",
+                "wallpaper",
+                "auto-theme",
+                "rainmeter",
+                "rainmeter-skin",
+            ],
+            ["extensions", "hidden-files", "this-pc", "explorer-quick-access"],
+            ["cursor-size", "cursor"],
+            ["mouse-speed", "mouse-settings"],
+            ["taskbar-alignment", "taskbar-search"],
+            ["sound-settings", "equalizer"],
+        ):
+            start = self.steps.index(related_steps[0])
+            self.assertEqual(
+                self.steps[start : start + len(related_steps)],
+                related_steps,
+            )
+
+    def test_section_intro_is_an_overlay_not_a_wizard_step(self):
+        html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+        styles = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('<dialog class="section-intro" id="section-intro"', html)
+        self.assertNotIn("section-intro", self.steps)
+        self.assertIn("showSectionIntro(nextSection)", app_js)
+        self.assertIn("sectionIntro.showModal()", app_js)
+        self.assertIn("setTimeout(hideSectionIntro, 1500)", app_js)
+        self.assertIn("section-intro-overlay 1500ms", styles)
+        self.assertIn(".section-intro:not([open])", styles)
+        self.assertIn('.page[data-page="summary"]', styles)
+
+    def test_live_previews_and_user_images_are_included(self):
+        html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+
+        for asset in (
+            "mond-preview.jpg",
+            "rainmeter-preview.png",
+            "hdr-on.png",
+            "hdr-off.png",
+        ):
+            self.assertTrue((UI_DIR / "assets" / asset).is_file(), asset)
+            self.assertIn(asset, html)
+
+        self.assertIn("apply_live_settings", app_js)
+        self.assertIn("await flushLiveSettingsApply()", app_js)
+        self.assertNotIn('id="apply-button"', html)
+        self.assertIn('id="theme-preview"', html)
+        self.assertIn('id="text-scale-preview-text"', html)
+        self.assertIn('id="cursor-preview"', html)
+        self.assertIn('id="mouse-speed-preview"', html)
+        self.assertIn('id="taskbar-preview-icons"', html)
+        self.assertIn('id="night-light-preview"', html)
+        self.assertIn('id="hdr-comparison"', html)
+        self.assertIn('id="brightness-preview"', html)
+
+    def test_summary_has_ai_and_section_navigation_without_back_button(self):
+        html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+        summary_start = html.index('data-page="summary"')
+        summary_end = html.index("</section>", summary_start)
+        summary = html[summary_start:summary_end]
+
+        self.assertIn('id="section-navigation"', summary)
+        self.assertIn('data-next="chat"', summary)
+        self.assertIn("Донастроить с ИИ", summary)
+        self.assertNotIn("data-back=", summary)
+        self.assertIn('id="wizard-utility-actions"', html)
+        self.assertIn('id="finish-wizard-button"', html)
+        self.assertIn('id="wizard-start-over-button"', html)
+        self.assertIn("populateSectionNavigation", app_js)
+        self.assertIn("reset_live_settings", app_js)
+
+    def test_page_navigation_targets_existing_adjacent_steps(self):
+        parser = self.parser
+        for page_id in parser.page_ids:
+            if page_id in self.steps:
+                index = self.steps.index(page_id)
+                expected_next = (
+                    self.steps[index + 1]
+                    if index + 1 < len(self.steps)
+                    else "summary"
+                )
+                expected_back = (
+                    self.steps[index - 1] if index else "welcome"
+                )
+            elif page_id == "welcome":
+                expected_next = "theme"
+                expected_back = None
+            elif page_id == "summary":
+                expected_next = None
+                expected_back = self.steps[-1]
+            else:
+                expected_next = None
+                expected_back = "welcome"
+
+            for target in parser.next_pages.get(page_id, []):
+                self.assertIn(target, parser.page_ids)
+                if page_id not in {"welcome", "summary"} or target != "chat":
+                    self.assertEqual(target, expected_next)
+            if page_id in parser.back_pages:
+                target = parser.back_pages[page_id]
+                self.assertIn(target, parser.page_ids)
+                self.assertEqual(target, expected_back)
+
+
+if __name__ == "__main__":
+    unittest.main()
