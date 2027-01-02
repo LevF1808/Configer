@@ -13,7 +13,7 @@ class SettingsApiTests(unittest.TestCase):
     def test_ai_models_are_local_and_offer_three_capability_levels(self):
         api = SettingsApi(load_runner())
 
-        with patch("main.ollama.list_models", return_value=["qwen2.5:7b"]), patch(
+        with patch("main.ollama.list_models", return_value=["qwen3:1.7b"]), patch(
             "main.ollama.ollama_installed",
             return_value=True,
         ):
@@ -22,9 +22,9 @@ class SettingsApiTests(unittest.TestCase):
         self.assertTrue(options["available"])
         self.assertEqual(
             [profile["model"] for profile in options["profiles"]],
-            ["qwen2.5:3b", "qwen2.5:7b", "qwen2.5:14b"],
+            ["qwen3:0.6b", "qwen3:1.7b", "qwen3:4b"],
         )
-        self.assertEqual(options["installed_models"], ["qwen2.5:7b"])
+        self.assertEqual(options["installed_models"], ["qwen3:1.7b"])
         self.assertIn("size", options["profiles"][0])
         self.assertTrue(options["ollama_installed"])
 
@@ -34,7 +34,7 @@ class SettingsApiTests(unittest.TestCase):
             "main.ollama.list_models",
             side_effect=[
                 ollama.OllamaError("not running"),
-                ["qwen2.5:3b"],
+                ["qwen3:0.6b"],
             ],
         ), patch("main.ollama.start_server", return_value=True) as start_server, patch(
             "main.ollama.ollama_installed",
@@ -45,7 +45,7 @@ class SettingsApiTests(unittest.TestCase):
         start_server.assert_called_once_with()
         self.assertTrue(options["available"])
         self.assertTrue(options["ollama_installed"])
-        self.assertEqual(options["installed_models"], ["qwen2.5:3b"])
+        self.assertEqual(options["installed_models"], ["qwen3:0.6b"])
 
     def test_ai_options_offer_installer_when_ollama_is_missing(self):
         api = SettingsApi(load_runner())
@@ -127,7 +127,11 @@ class SettingsApiTests(unittest.TestCase):
                 "summary": "Увеличить текст и показывать расширения.",
             },
         ) as recommend:
-            result = api.recommend_ai_settings("Сделай текст крупнее", "balanced")
+            result = api.recommend_ai_settings(
+                "Сделай текст крупнее",
+                "balanced",
+                "en",
+            )
 
         prompt_settings = recommend.call_args.args[2]
         text_scale = next(
@@ -139,6 +143,7 @@ class SettingsApiTests(unittest.TestCase):
         )
         self.assertEqual(result["tweak_ids"], ["text_scale", "show_extensions"])
         self.assertEqual(result["changes"][0]["value"], "125")
+        self.assertEqual(recommend.call_args.args[3], "en")
 
     def test_ai_apply_keeps_existing_live_settings_and_returns_summary(self):
         api = SettingsApi(load_runner())
@@ -167,6 +172,40 @@ class SettingsApiTests(unittest.TestCase):
         )
         self.assertIn("Кратко: Включить тёмную тему.", result["summary"])
         self.assertEqual(result["plan_ids"], ["existing-plan", "new-plan"])
+
+    def test_ai_apply_returns_an_english_summary_when_requested(self):
+        api = SettingsApi(load_runner())
+        recommendation = {
+            "tweak_ids": ["dark_theme"],
+            "custom_values": {},
+            "summary": "Enable dark mode.",
+        }
+        expected = {"plan_ids": ["new-plan"], "message": "Applied"}
+
+        with patch.object(api, "apply_live_settings", return_value=expected):
+            result = api.apply_ai_recommendation(recommendation, "en")
+
+        self.assertEqual(result["summary"], "Settings changed. Summary: Enable dark mode.")
+
+    def test_file_dialog_filters_follow_the_selected_language(self):
+        api = SettingsApi(load_runner())
+        api._window = Mock()
+        api._window.create_file_dialog.return_value = None
+        webview_stub = SimpleNamespace(FileDialog=SimpleNamespace(OPEN="open"))
+
+        with patch.dict("sys.modules", {"webview": webview_stub}):
+            api.choose_wallpaper("en")
+            api._window.create_file_dialog.assert_called_with(
+                "open",
+                allow_multiple=False,
+                file_types=("Images (*.bmp;*.jpg;*.jpeg;*.png)",),
+            )
+            api.choose_cursor("en")
+            api._window.create_file_dialog.assert_called_with(
+                "open",
+                allow_multiple=False,
+                file_types=("Cursor files (*.cur;*.ani)",),
+            )
 
     def test_ai_apply_rejects_a_malicious_or_malformed_plan(self):
         api = SettingsApi(load_runner())

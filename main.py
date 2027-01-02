@@ -415,12 +415,13 @@ class SettingsApi:
     def get_ai_model_download_status():
         return ollama.get_model_download_status()
 
-    def recommend_ai_settings(self, user_request, profile_id):
+    def recommend_ai_settings(self, user_request, profile_id, language="ru"):
         settings = self._ai_settings_catalog()
         recommendation = ollama.recommend_settings(
             user_request,
             profile_id,
             settings,
+            language,
         )
         tweak_ids, custom_values, resolved_ids, summary = (
             self._validate_ai_recommendation(recommendation)
@@ -432,7 +433,9 @@ class SettingsApi:
             "changes": self._describe_ai_changes(resolved_ids, custom_values),
         }
 
-    def apply_ai_recommendation(self, recommendation):
+    def apply_ai_recommendation(self, recommendation, language="ru"):
+        if not isinstance(language, str) or language not in {"ru", "en"}:
+            raise ValueError("Language must be 'ru' or 'en'")
         tweak_ids, custom_values, resolved_ids, summary = (
             self._validate_ai_recommendation(recommendation)
         )
@@ -473,11 +476,18 @@ class SettingsApi:
         changed_labels = ", ".join(
             f"{change['label']} — {change['value']}" for change in changes
         )
-        applied_summary = (
-            f"Изменено: {changed_labels}. Кратко: {summary}"
-            if changed_labels
-            else f"Изменения не применялись. Кратко: {summary}"
-        )
+        if language == "en":
+            applied_summary = (
+                f"Settings changed. Summary: {summary}"
+                if changed_labels
+                else f"No settings were applied. Summary: {summary}"
+            )
+        else:
+            applied_summary = (
+                f"Изменено: {changed_labels}. Кратко: {summary}"
+                if changed_labels
+                else f"Изменения не применялись. Кратко: {summary}"
+            )
         return {
             "message": result["message"],
             "summary": applied_summary,
@@ -780,29 +790,43 @@ class SettingsApi:
     def get_explorer_quick_access_folders():
         return explorer.get_pinned_folder_ids()
 
-    def choose_wallpaper(self):
+    def choose_wallpaper(self, language="ru"):
+        if not isinstance(language, str) or language not in {"ru", "en"}:
+            raise ValueError("Language must be 'ru' or 'en'")
         if self._window is None:
             raise RuntimeError("Окно приложения ещё не готово")
         import webview
 
+        file_type = (
+            "Images (*.bmp;*.jpg;*.jpeg;*.png)"
+            if language == "en"
+            else "Изображения (*.bmp;*.jpg;*.jpeg;*.png)"
+        )
         selected = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=False,
-            file_types=("Изображения (*.bmp;*.jpg;*.jpeg;*.png)",),
+            file_types=(file_type,),
         )
         if not selected:
             return None
         return wallpaper.validate_wallpaper(selected[0])
 
-    def choose_cursor(self):
+    def choose_cursor(self, language="ru"):
+        if not isinstance(language, str) or language not in {"ru", "en"}:
+            raise ValueError("Language must be 'ru' or 'en'")
         if self._window is None:
             raise RuntimeError("Окно приложения ещё не готово")
         import webview
 
+        file_type = (
+            "Cursor files (*.cur;*.ani)"
+            if language == "en"
+            else "Файлы курсора (*.cur;*.ani)"
+        )
         selected = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=False,
-            file_types=("Файлы курсора (*.cur;*.ani)",),
+            file_types=(file_type,),
         )
         if not selected:
             return None

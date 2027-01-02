@@ -423,7 +423,7 @@ def list_models():
     return names
 
 
-def recommend_settings(user_request, profile_id, available_settings):
+def recommend_settings(user_request, profile_id, available_settings, language="ru"):
     if not isinstance(user_request, str) or not user_request.strip():
         raise ValueError("Опишите, какие настройки вы хотите изменить")
     if len(user_request) > MAX_USER_REQUEST_LENGTH:
@@ -432,6 +432,8 @@ def recommend_settings(user_request, profile_id, available_settings):
         )
     if not isinstance(profile_id, str) or profile_id not in MODEL_PROFILES:
         raise ValueError("Выберите одну из трёх доступных моделей")
+    if not isinstance(language, str) or language not in {"ru", "en"}:
+        raise ValueError("Language must be 'ru' or 'en'")
 
     profile = MODEL_PROFILES[profile_id]
     installed_models = list_models()
@@ -452,7 +454,11 @@ def recommend_settings(user_request, profile_id, available_settings):
         "messages": [
             {
                 "role": "system",
-                "content": build_system_prompt(profile_id, available_settings),
+                "content": build_system_prompt(
+                    profile_id,
+                    available_settings,
+                    language,
+                ),
             },
             {
                 "role": "user",

@@ -275,6 +275,7 @@ const translations = new Map(Object.entries({
   "Начать настройку": "Start setup",
   "Попросить ИИ настроить": "Ask AI to configure",
   "Какую тему выбрать?": "Which theme would you like?",
+  "Выберите светлую или тёмную тему. Если оставить без выбора, сохранится тема Windows по умолчанию.": "Choose a light or dark theme. If you leave it unselected, the default Windows theme will be kept.",
   "Какое оформление Windows вам больше нравится?": "Which Windows appearance do you prefer?",
   "Тёмная": "Dark",
   "Комфортна при слабом освещении": "Comfortable in low light",
@@ -464,11 +465,23 @@ const translations = new Map(Object.entries({
   "Скачать модель": "Download model",
   "Скачать и установить Ollama": "Download and install Ollama",
   "Скачать выбранную модель": "Download selected model",
+  "Скачивание модели...": "Downloading model...",
+  "Не удалось скачать модель": "Could not download the model",
+  "Подготавливаем скачивание модели...": "Preparing model download...",
+  "Модель скачается автоматически после отправки запроса.": "The model will download automatically when you send a request.",
   "Отправить запрос ИИ": "Send AI request",
   "Установка Ollama...": "Installing Ollama...",
   "Установщик Ollama запущен. Завершите установку, затем нажмите «Обновить список моделей».": "The Ollama installer has started. Finish installation, then refresh the model list.",
   "Ollama не найден. Установите его, чтобы запустить локальный ИИ.": "Ollama was not found. Install it to use local AI.",
   "Модель скачана и готова к запуску": "Model downloaded and ready",
+  "Лёгкая": "Lightweight",
+  "Самая мощная": "Most capable",
+  "Простые настройки с быстрой загрузкой": "Simple settings with a quick download",
+  "Баланс возможностей и скорости": "Balance of capability and speed",
+  "Лучшая из этих моделей для сложных запросов": "Best of these models for complex requests",
+  "около 523 МБ": "about 523 MB",
+  "около 1,4 ГБ": "about 1.4 GB",
+  "около 2,5 ГБ": "about 2.5 GB",
   "Скачивание модели завершилось ошибкой": "Model download failed",
   "Скачивание установщика Ollama завершилось ошибкой": "Ollama installer download failed",
   "Ваше пожелание": "Your request",
@@ -580,6 +593,136 @@ const translations = new Map(Object.entries({
   "Выбор курсора": "Choose cursor",
   "Основная кнопка мыши": "Primary mouse button",
   "Строк прокрутки за шаг": "Scroll lines per step",
+  "(включая прежние обои)": "(including the previous wallpaper)",
+  "Configer вернул неверный результат применения.": "Configer returned an invalid apply result.",
+  "Configer проверяет выбранные настройки...": "Configer is checking the selected settings...",
+  "Ollama вернул неверные сведения о моделях.": "Ollama returned invalid model information.",
+  "Ollama вернул неверный статус скачивания модели.": "Ollama returned an invalid model download status.",
+  "Ollama вернул неверный статус установки.": "Ollama returned an invalid installation status.",
+  "Windows вернула неверный результат применения настроек.": "Windows returned an invalid settings result.",
+  "Windows вернула неверный список папок быстрого доступа.": "Windows returned an invalid Quick Access folder list.",
+  "Windows вернула неизвестное состояние Auto HDR": "Windows returned an unknown Auto HDR state",
+  "Версия системы": "System version",
+  "Выберите модель Ollama.": "Choose an Ollama model.",
+  "ИИ анализирует ваше пожелание...": "AI is analyzing your request...",
+  "ИИ вернул план неверного формата.": "AI returned a plan in an invalid format.",
+  "ИИ вернул план неверного формата": "AI returned a plan in an invalid format.",
+  "Не удалось определить версию Windows.": "Could not detect the Windows version.",
+  "Новых изменений не было.": "There were no new changes.",
+  "Обновляем интерфейс Windows...": "Refreshing the Windows interface...",
+  "Опишите, какие настройки вы хотите изменить.": "Describe which settings you want to change.",
+  "Откатить последние настройки Windows? Это вернёт значения из сохранённой резервной копии.": "Revert the latest Windows settings? This restores values from the saved backup.",
+  "Отменить все изменения, внесённые Configer, и начать мастер заново?": "Undo all changes made by Configer and restart the wizard?",
+  "План не содержит изменений. Уточните пожелание.": "The plan contains no changes. Please clarify your request.",
+  "Подбираем только доступные настройки Configer...": "Selecting only available Configer settings...",
+  "Применяем настройки с резервным копированием...": "Applying settings and creating a backup...",
+  "Проверяем план и допустимые значения...": "Checking the plan and allowed values...",
+  "Скачивание выбранной модели уже выполняется.": "The selected model is already downloading.",
+  "Скачивание завершилось, но модель не появилась в списке Ollama.": "The download finished, but the model did not appear in Ollama's model list.",
+  "Сначала запустите Ollama и обновите список моделей.": "Start Ollama and refresh the model list first.",
+  "Установите Ollama, чтобы использовать локальный ИИ.": "Install Ollama to use local AI.",
+  "Загрузка модели": "Model download",
+  "Загрузка установщика Ollama": "Ollama installer download",
+  "Изображение без HDR": "Image without HDR",
+  "Изображение с HDR": "Image with HDR",
+  "Предпросмотр акцентного цвета": "Accent color preview",
+  "Пример рабочего стола с Rainmeter и виджетом часов": "Example desktop with Rainmeter and a clock widget",
+  "Пример скина Mond для Rainmeter с часами, погодой и музыкальным плеером": "Example Mond Rainmeter skin with a clock, weather, and music player",
+  "Подготавливаем скачивание модели...": "Preparing model download...",
+  "Скачиваем официальный установщик Ollama...": "Downloading the official Ollama installer...",
+  "Запускаем установщик Ollama. Завершите установку в его окне.": "Starting the Ollama installer. Complete the installation in its window.",
+  "Не удалось скачать модель": "Could not download the model",
+  "Не удалось начать скачивание модели": "Could not start downloading the model",
+  "Не удалось начать скачивание установщика Ollama": "Could not start downloading the Ollama installer",
+  "Не удалось подключиться к локальному Ollama. Запустите Ollama и повторите попытку.": "Could not connect to local Ollama. Start Ollama and try again.",
+  "Ollama вернул некорректный JSON": "Ollama returned invalid JSON.",
+  "Ollama вернул ответ неверного формата": "Ollama returned a response in an invalid format.",
+  "Модель вернула ответ неверного формата": "The model returned a response in an invalid format.",
+  "Модель не вернула корректный JSON-план": "The model did not return a valid JSON plan.",
+  "Модель вернула план с неверной структурой": "The model returned a plan with an invalid structure.",
+  "Не удалось скачать или запустить Ollama": "Could not download or start Ollama.",
+  "Не удалось запустить Ollama": "Could not start Ollama.",
+  "Размер установщика Ollama превышает допустимый предел": "The Ollama installer exceeds the allowed size limit.",
+  "Сервер Ollama вернул пустой установщик": "The Ollama server returned an empty installer.",
+  "Ollama вернул неверный список моделей": "Ollama returned an invalid model list.",
+  "Ollama вернул неверный статус скачивания": "Ollama returned an invalid download status.",
+  "Ollama завершил скачивание без подтверждения успеха": "Ollama finished downloading without confirming success.",
+  "Ollama не запущен": "Ollama is not running.",
+  "Ollama не запущен. Установите Ollama и проверьте подключение.": "Ollama is not running. Install Ollama and check the connection.",
+  "Автоматическая установка Ollama поддерживается только в Windows": "Automatic Ollama installation is supported only on Windows.",
+  "Выберите одну из трёх доступных моделей": "Choose one of the three available models.",
+  "Дождитесь завершения текущего скачивания модели": "Wait for the current model download to finish.",
+  "Модель уже установлена": "The model is already installed.",
+  "Не удалось начать установку Ollama": "Could not start the Ollama installation.",
+  "Не удалось определить папку AppData для загрузки Ollama": "Could not locate the AppData folder for the Ollama download.",
+  "Не удалось удалить временный файл установщика Ollama": "Could not remove the temporary Ollama installer file.",
+  "Ответ Ollama о скачивании слишком большой": "Ollama's download status response is too large.",
+  "Ответ Ollama превышает допустимый размер": "Ollama's response exceeds the allowed size.",
+  "Подключаемся к хранилищу моделей...": "Connecting to the model library...",
+  "Скачиваем модель...": "Downloading model...",
+  "Не удалось проверить Ollama: ": "Could not check Ollama: ",
+  "Запрос не должен превышать ": "The request must not exceed ",
+  "Модель не установлена. Установите её командой: ": "The model is not installed. Install it with: ",
+  "Auto HDR не включён в список выбранных настроек": "Auto HDR is not included in the selected settings.",
+  "Активных изменений для отмены нет.": "There are no active changes to revert.",
+  "Быстрый доступ": "Quick access",
+  "В одной теме можно выбрать только один вариант": "Only one option can be selected for a theme.",
+  "В плане нет настроек для применения": "There are no settings in this plan to apply.",
+  "В файле состояния указана неизвестная страница": "The state file contains an unknown page.",
+  "Включена": "Enabled",
+  "Включить историю буфера обмена Win+V": "Enable clipboard history (Win+V)",
+  "Выберите значение Auto HDR на странице настройки дисплея": "Choose an Auto HDR value on the display settings page.",
+  "Выберите папки быстрого доступа": "Choose Quick Access folders.",
+  "Выберите папки быстрого доступа на странице проводника": "Choose Quick Access folders on the File Explorer page.",
+  "Выберите стандартный курсор или файл .cur/.ani": "Choose the default cursor or a .cur/.ani file.",
+  "Выберите существующий файл курсора .cur или .ani": "Choose an existing .cur or .ani cursor file.",
+  "Выберите хотя бы одну настройку": "Choose at least one setting.",
+  "Выбранный курсор не включён в настройки": "The selected cursor is not included in the settings.",
+  "Выключена": "Disabled",
+  "Выравнивание панели задач Windows 11": "Windows 11 taskbar alignment",
+  "Для Auto HDR выберите состояние переключателя": "Choose an Auto HDR toggle state.",
+  "Для курсора выберите стандартный или пользовательский файл": "Choose the default cursor or a custom file.",
+  "Значения заданы для невыбранных настроек": "Values were supplied for settings that were not selected.",
+  "Изменения возвращены к исходным значениям.": "Changes were restored to their original values.",
+  "Изменения текущего сеанса отменены.": "Changes from the current session were reverted.",
+  "Изменения уже применены.": "Changes have already been applied.",
+  "ИИ вернул недопустимые значения настроек": "AI returned invalid setting values.",
+  "ИИ вернул недопустимый список настроек": "AI returned an invalid list of settings.",
+  "ИИ не вернул краткое описание плана": "AI did not return a brief plan summary.",
+  "ИИ предложил настройку, недоступную в безопасном режиме": "AI suggested a setting that is unavailable in safe mode.",
+  "ИИ предложил противоречащие друг другу настройки": "AI suggested conflicting settings.",
+  "ИИ указал значения для невыбранных настроек": "AI supplied values for settings that were not selected.",
+  "История буфера обмена": "Clipboard history",
+  "Масштаб текста Windows": "Windows text scale",
+  "Настройки Windows открыты": "Windows Settings opened.",
+  "Не удалось открыть настройки Windows": "Could not open Windows Settings.",
+  "Не удалось открыть ссылку во внешнем браузере": "Could not open the link in an external browser.",
+  "Не удалось сохранить резервную копию; настройки возвращены": "Could not save the backup; settings were restored.",
+  "Неверный формат состояния интерфейса": "Invalid interface state format.",
+  "Недавние элементы меню «Пуск»": "Recent items in the Start menu",
+  "Недопустимое значение параметра Auto HDR": "Invalid Auto HDR setting value.",
+  "Недопустимый формат глобальных параметров DirectX": "Invalid DirectX global settings format.",
+  "Окно приложения ещё не готово": "The app window is not ready yet.",
+  "Откат выполнен для всех изменений текущего сеанса": "All changes from the current session were reverted.",
+  "Открывать Проводник в разделе «Этот компьютер»": "Open File Explorer to This PC",
+  "Папки быстрого доступа не включены в настройки": "Quick Access folders are not included in the settings.",
+  "Папки быстрого доступа проводника": "File Explorer Quick Access folders",
+  "Показывать недавние элементы в меню «Пуск»": "Show recent items in the Start menu",
+  "Показывать скрытые файлы (не системные)": "Show hidden files (not system files)",
+  "Показывать часто используемые приложения": "Show frequently used apps",
+  "Пользовательские значения должны быть объектом": "Custom values must be an object.",
+  "Путь к файлу курсора должен быть текстом": "The cursor file path must be text.",
+  "Раздел запуска проводника": "File Explorer startup location",
+  "Светлая тема Windows и приложений": "Light Windows and app theme",
+  "Скрытые файлы": "Hidden files",
+  "Список настроек должен быть массивом": "The settings list must be an array.",
+  "Страница открыта во внешнем браузере": "The page was opened in the external browser.",
+  "Тема": "Theme",
+  "Тёмная тема Windows и приложений": "Dark Windows and app theme",
+  "Файл состояния интерфейса повреждён": "The interface state file is corrupted.",
+  "Часто используемые приложения меню «Пуск»": "Frequently used apps in the Start menu",
+  "Число строк прокрутки за шаг колёсика": "Number of scroll lines per wheel step",
+  "Этот компьютер": "This PC",
 }));
 
 const originalText = new WeakMap();
@@ -588,6 +731,23 @@ const translatableAttributes = ["aria-label", "title", "placeholder"];
 
 function translatedPhrase(text) {
   if (translations.has(text)) return translations.get(text);
+  const percentStatus = text.match(/^(.*?) \((\d+)%\)$/);
+  if (percentStatus) {
+    return `${translatedPhrase(percentStatus[1])} (${percentStatus[2]}%)`;
+  }
+  const promptLengthError = text.match(/^Запрос не должен превышать (\d+) символов$/);
+  if (promptLengthError) {
+    return `The request must not exceed ${promptLengthError[1]} characters.`;
+  }
+  const ollamaHttpError = text.match(/^Ollama вернул HTTP (\d+)(?::\s*(.*))?$/);
+  if (ollamaHttpError) {
+    const detail = ollamaHttpError[2]
+      ? `: ${translatedPhrase(ollamaHttpError[2])}`
+      : "";
+    return `Ollama returned HTTP ${ollamaHttpError[1]}${detail}`;
+  }
+  const ollamaError = text.match(/^Ollama: (.+)$/);
+  if (ollamaError) return `Ollama: ${translatedPhrase(ollamaError[1])}`;
   const dynamicPrefixes = [
     [/^Не удалось получить состояние папок быстрого доступа: /, "Could not read Quick Access folder state: "],
     [/^Настройки применены, но не удалось обновить оболочку Windows: /, "Settings were applied, but Windows could not refresh the shell: "],
@@ -604,9 +764,21 @@ function translatedPhrase(text) {
     [/^Откат выполнен для резервной копии: /, "Settings reverted from backup: "],
     [/^Не удалось выполнить откат: /, "Could not revert settings: "],
     [/^Не удалось проверить резервные копии: /, "Could not check backups: "],
+    [/^Не удалось проверить Ollama: /, "Could not check Ollama: "],
+    [/^Не удалось запустить Ollama: /, "Could not start Ollama: "],
+    [/^Не удалось удалить временный файл установщика Ollama: /, "Could not remove the temporary Ollama installer file: "],
+    [/^Не удалось применить папки быстрого доступа, а откат настроек не удался: /, "Could not apply Quick Access folders, and settings rollback also failed: "],
+    [/^Обои не применены, а откат настроек не удался: /, "Wallpaper was not applied, and settings rollback also failed: "],
+    [/^Не удалось сохранить резервную копию обоев; ошибки отката: /, "Could not save the wallpaper backup; rollback errors: "],
+    [/^Неизвестная настройка: /, "Unknown setting: "],
+    [/^Неизвестная страница интерфейса: /, "Unknown interface page: "],
+    [/^Неизвестная страница: /, "Unknown page: "],
     [/^Настройки применены, но не удалось проверить резервные копии: /, "Settings were applied, but backups could not be checked: "],
     [/^Ошибка интерфейса: /, "Interface error: "],
     [/^Скачивание модели завершилось ошибкой: /, "Model download failed: "],
+    [/^Не удалось скачать модель: /, "Could not download the model: "],
+    [/^Не удалось получить план ИИ: /, "Could not get the AI plan: "],
+    [/^Не удалось применить план: /, "Could not apply the plan: "],
     [/^Скачивание установщика Ollama завершилось ошибкой: /, "Ollama installer download failed: "],
     [/^Неизвестный шаг настройки: /, "Unknown setup step: "],
     [/^Выбраны обои: /, "Wallpaper selected: "],
@@ -620,10 +792,16 @@ function translatedPhrase(text) {
     if (match) return replacement + translatedPhrase(text.slice(match[0].length));
   }
   const missingModel = text.match(
-    /^Модель (.+) не установлена \(загрузка (.+)\)\. Нажмите кнопку ниже, чтобы скачать её\.$/,
+    /^Модель (.+) не установлена \(загрузка (.+)\)\. Модель скачается автоматически при отправке запроса\.$/,
   );
   if (missingModel) {
-    return `Model ${missingModel[1]} is not installed (download: ${translatedPhrase(missingModel[2])}). Use the button below to download it.`;
+    return `Model ${missingModel[1]} is not installed (download: ${translatedPhrase(missingModel[2])}). It will download automatically when you send a request.`;
+  }
+  const manualMissingModel = text.match(
+    /^Модель (.+) не установлена\. Установите её командой: ollama pull (.+)$/,
+  );
+  if (manualMissingModel) {
+    return `Model ${manualMissingModel[1]} is not installed. Install it with: ollama pull ${manualMissingModel[2]}`;
   }
   if (text.startsWith("Настройки применены. Резервная копия: ")) {
     return text
@@ -631,6 +809,10 @@ function translatedPhrase(text) {
       .replace(" (включая прежние обои)", " (including the previous wallpaper)");
   }
   return text;
+}
+
+function localizedPhrase(text) {
+  return interfaceLanguage === "en" ? translatedPhrase(text) : text;
 }
 
 function translateTextNode(node) {
@@ -651,6 +833,7 @@ function translateTextNode(node) {
 
 function translateAttributes(element) {
   if (!(element instanceof Element)) return;
+  if (element.closest("[data-no-translate]")) return;
   if (!originalAttributes.has(element)) originalAttributes.set(element, new Map());
   const originals = originalAttributes.get(element);
   translatableAttributes.forEach((name) => {
@@ -678,6 +861,12 @@ function translateTree(root) {
 function applyInterfaceLanguage() {
   document.documentElement.lang = interfaceLanguage;
   languageToggle.textContent = interfaceLanguage === "ru" ? "RU" : "EN";
+  languageToggle.setAttribute(
+    "aria-label",
+    interfaceLanguage === "ru"
+      ? "Переключить язык на английский"
+      : "Switch language to Russian",
+  );
   translateTree(document.body);
 }
 
@@ -857,7 +1046,7 @@ function updateAIModelStatus() {
   }
   if (!aiInstalledModels.includes(profile.model)) {
     aiModelStatus.textContent =
-      `Модель ${profile.model} не установлена (загрузка ${profile.size}). Нажмите кнопку ниже, чтобы скачать её.`;
+      `Модель ${profile.model} не установлена (загрузка ${profile.size}). Модель скачается автоматически при отправке запроса.`;
     return;
   }
   aiModelStatus.textContent = "";
@@ -877,19 +1066,40 @@ function resizeAIMessageInput() {
 
 function updateAIControls() {
   const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
-  const modelReady = aiOllamaAvailable
-    && profile
-    && aiInstalledModels.includes(profile.model);
+  const canRequest = aiOllamaAvailable && profile;
   aiModelSelect.disabled =
     !ready || aiBusy || aiDownloading || aiInstalling || aiProfiles.length === 0;
   aiMessageInput.disabled = aiBusy;
   aiGenerateButton.disabled =
-    !ready || aiBusy || !modelReady || !aiMessageInput.value.trim();
+    !ready || aiBusy || !canRequest || !aiMessageInput.value.trim();
   aiApplyButton.disabled =
     !ready || aiBusy || !aiRecommendation || !aiRecommendation.tweak_ids.length;
   aiDiscardButton.disabled = aiBusy;
   document.querySelector(".chat-back").disabled = aiBusy;
   updateAIDownloadControls();
+}
+
+function updateAIProfileOptions(selectedModel = aiModelSelect.value) {
+  aiModelSelect.replaceChildren();
+  aiProfiles.forEach((profile) => {
+    const option = document.createElement("option");
+    option.value = profile.id;
+    option.dataset.noTranslate = "true";
+    const modelDetails = profile.model.match(/^([a-z]+)(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)b$/i);
+    const modelName = modelDetails
+      ? `${modelDetails[1].charAt(0).toUpperCase()}${modelDetails[1].slice(1)} `
+        + `${modelDetails[2]} ${modelDetails[3]}B `
+        + `(${modelDetails[3]} ${interfaceLanguage === "en" ? "billion parameters" : "млрд параметров"})`
+      : profile.model;
+    option.textContent =
+      `${localizedPhrase(profile.label)} · ${modelName} — ${localizedPhrase(profile.description)}`;
+    aiModelSelect.append(option);
+  });
+  if (aiProfiles.some((profile) => profile.id === selectedModel)) {
+    aiModelSelect.value = selectedModel;
+  } else if (aiProfiles.some((profile) => profile.id === "balanced")) {
+    aiModelSelect.value = "balanced";
+  }
 }
 
 async function loadAIOptions(force = false) {
@@ -920,24 +1130,7 @@ async function loadAIOptions(force = false) {
     aiOllamaInstalled = options.ollama_installed;
     aiOptionsResolved = true;
     aiModelStatus.dataset.connectionMessage = options.message || "";
-    aiModelSelect.replaceChildren();
-    aiProfiles.forEach((profile) => {
-      const option = document.createElement("option");
-      option.value = profile.id;
-      const modelDetails = profile.model.match(/^([a-z]+)(\d+(?:\.\d+)?):(\d+)b$/i);
-      const modelName = modelDetails
-        ? `${modelDetails[1].charAt(0).toUpperCase()}${modelDetails[1].slice(1)} `
-          + `${modelDetails[2]} ${modelDetails[3]}B `
-          + `(${modelDetails[3]} млрд параметров)`
-        : profile.model;
-      option.textContent = `${profile.label} · ${modelName} — ${profile.description}`;
-      aiModelSelect.append(option);
-    });
-    if (aiProfiles.some((profile) => profile.id === selectedModel)) {
-      aiModelSelect.value = selectedModel;
-    } else if (aiProfiles.some((profile) => profile.id === "balanced")) {
-      aiModelSelect.value = "balanced";
-    }
+    updateAIProfileOptions(selectedModel);
     updateAIModelStatus();
   } catch (error) {
     aiOllamaAvailable = false;
@@ -958,27 +1151,33 @@ function updateAIDownloadControls() {
   aiInstallOllamaButton.disabled = !ready || aiBusy || aiDownloading || aiInstalling;
   aiDownloadModelButton.hidden = !aiOllamaAvailable || !profile || modelInstalled;
   aiDownloadModelButton.textContent = profile
-    ? `${translatedPhrase("Скачать модель")} ${profile.model} (${translatedPhrase(profile.size)})`
-    : translatedPhrase("Скачать выбранную модель");
+    ? `${localizedPhrase("Скачать модель")} ${profile.model} (${localizedPhrase(profile.size)})`
+    : localizedPhrase("Скачать выбранную модель");
   aiDownloadModelButton.disabled =
     !ready || aiBusy || aiDownloading || aiInstalling || !aiOllamaAvailable;
   aiRefreshModelsButton.disabled = !ready || aiBusy || aiDownloading || aiInstalling;
 }
 
-async function downloadSelectedAIModel() {
-  const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
-  if (!profile || aiDownloading || aiBusy) return;
+async function downloadAIModel(profile) {
+  if (!profile || aiDownloading) {
+    throw new Error("Скачивание выбранной модели уже выполняется.");
+  }
   aiDownloading = true;
   aiModelDownloadProgress.hidden = false;
   aiModelDownloadProgress.removeAttribute("value");
-  aiModelStatus.textContent = `Подготавливаем скачивание ${profile.model}...`;
+  aiModelStatus.textContent = "Подготавливаем скачивание модели...";
   updateAIControls();
   try {
     await window.pywebview.api.download_ai_model(profile.id);
     let download;
     do {
       download = await window.pywebview.api.get_ai_model_download_status();
-      if (!download || typeof download.phase !== "string") {
+      if (
+        !download
+        || typeof download.phase !== "string"
+        || download.model !== profile.model
+        || !["starting", "downloading", "completed", "error"].includes(download.phase)
+      ) {
         throw new Error("Ollama вернул неверный статус скачивания модели.");
       }
       if (typeof download.percent === "number") {
@@ -986,25 +1185,41 @@ async function downloadSelectedAIModel() {
       } else {
         aiModelDownloadProgress.removeAttribute("value");
       }
-      aiModelStatus.textContent = download.error
-        ? `${download.status}: ${download.error}`
-        : download.percent === null
-          ? download.status
-          : `${download.status} (${download.percent}%)`;
       if (download.phase === "error") throw new Error(download.error || download.status);
+      aiModelStatus.textContent = download.phase === "completed"
+        ? "Модель скачана и готова к запуску"
+        : download.percent === null
+          ? "Скачивание модели..."
+          : `Скачивание модели... (${download.percent}%)`;
       if (download.phase !== "completed") {
         await new Promise((resolve) => setTimeout(resolve, 900));
       }
     } while (download.phase !== "completed");
     await loadAIOptions(true);
-    aiModelStatus.textContent = translatedPhrase("Модель скачана и готова к запуску");
+    if (!aiInstalledModels.includes(profile.model)) {
+      throw new Error("Скачивание завершилось, но модель не появилась в списке Ollama.");
+    }
+    aiModelStatus.hidden = false;
+    aiModelStatus.textContent = "Модель скачана и готова к запуску";
   } catch (error) {
     aiModelStatus.textContent =
       `Скачивание модели завершилось ошибкой: ${error.message || error}`;
+    throw error;
   } finally {
     aiDownloading = false;
     aiModelDownloadProgress.hidden = true;
     updateAIControls();
+  }
+}
+
+async function downloadSelectedAIModel() {
+  const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
+  if (!profile || aiDownloading || aiBusy) return;
+  try {
+    await downloadAIModel(profile);
+  } catch (error) {
+    aiStatus.textContent =
+      `Не удалось скачать модель: ${error.message || error}`;
   }
 }
 
@@ -1013,7 +1228,7 @@ async function installOllama() {
   aiInstalling = true;
   aiInstallProgress.hidden = false;
   aiInstallProgress.removeAttribute("value");
-  aiModelStatus.textContent = translatedPhrase("Установка Ollama...");
+  aiModelStatus.textContent = "Установка Ollama...";
   updateAIControls();
   try {
     await window.pywebview.api.install_ollama();
@@ -1037,9 +1252,8 @@ async function installOllama() {
         : `${installation.status} (${installation.percent}%)`;
       await new Promise((resolve) => setTimeout(resolve, 900));
     } while (true);
-    aiModelStatus.textContent = translatedPhrase(
-      "Установщик Ollama запущен. Завершите установку, затем нажмите «Обновить список моделей».",
-    );
+    aiModelStatus.textContent =
+      "Установщик Ollama запущен. Завершите установку, затем нажмите «Обновить список моделей».";
     aiOllamaInstalled = true;
   } catch (error) {
     aiModelStatus.textContent =
@@ -1150,7 +1364,7 @@ async function generateAIRecommendation() {
     return;
   }
   const profile = aiProfiles.find((item) => item.id === aiModelSelect.value);
-  if (!profile || !aiInstalledModels.includes(profile.model)) {
+  if (!profile) {
     updateAIModelStatus();
     return;
   }
@@ -1160,12 +1374,16 @@ async function generateAIRecommendation() {
   aiRecommendationPanel.hidden = true;
   aiResult.hidden = true;
   aiStatus.textContent = "";
-  beginAIProgress("plan");
   updateAIControls();
   try {
+    if (!aiInstalledModels.includes(profile.model)) {
+      await downloadAIModel(profile);
+    }
+    beginAIProgress("plan");
     const result = await window.pywebview.api.recommend_ai_settings(
       userRequest,
       profile.id,
+      interfaceLanguage,
     );
     if (
       !Array.isArray(result?.tweak_ids)
@@ -1208,7 +1426,7 @@ async function applyAIRecommendation() {
       tweak_ids: aiRecommendation.tweak_ids,
       custom_values: aiRecommendation.custom_values,
       summary: aiRecommendation.summary,
-    });
+    }, interfaceLanguage);
     if (
       typeof result?.summary !== "string"
       || !Array.isArray(result.plan_ids)
@@ -1906,7 +2124,7 @@ updateVisualPreviews();
 async function chooseWallpaper() {
   if (!ready || applying) return;
   try {
-    const path = await window.pywebview.api.choose_wallpaper();
+    const path = await window.pywebview.api.choose_wallpaper(interfaceLanguage);
     if (path) {
       selectedWallpaper = path;
       markSettingsChanged(["wallpaper"]);
@@ -1922,7 +2140,7 @@ async function chooseWallpaper() {
 async function chooseCursor() {
   if (!ready || applying) return;
   try {
-    const path = await window.pywebview.api.choose_cursor();
+    const path = await window.pywebview.api.choose_cursor(interfaceLanguage);
     if (path) {
       selectedCursor = path;
       markSettingsChanged(["custom_cursor"]);
@@ -2152,6 +2370,8 @@ document.getElementById("appearance-toggle").addEventListener("click", () => {
 languageToggle.addEventListener("click", () => {
   interfaceLanguage = interfaceLanguage === "ru" ? "en" : "ru";
   applyInterfaceLanguage();
+  updateAIProfileOptions();
+  updateAIControls();
   renderWindowsVersionInfo();
   renderSummary();
 });

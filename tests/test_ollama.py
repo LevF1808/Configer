@@ -11,10 +11,13 @@ from ai.prompts import MODEL_PROFILES, build_system_prompt
 
 
 class OllamaTests(unittest.TestCase):
-    def test_three_profiles_use_local_qwen_models_with_distinct_guidance(self):
+    def test_three_profiles_use_qwen3_models_under_five_gb_with_distinct_guidance(self):
         self.assertEqual(
             [profile["model"] for profile in MODEL_PROFILES.values()],
-            ["qwen2.5:3b", "qwen2.5:7b", "qwen2.5:14b"],
+            ["qwen3:0.6b", "qwen3:1.7b", "qwen3:4b"],
+        )
+        self.assertTrue(
+            all(profile["size_mb"] < 5000 for profile in MODEL_PROFILES.values())
         )
         prompts = [
             build_system_prompt(profile_id, [{"id": "dark_theme"}])
@@ -23,6 +26,25 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(len(set(prompts)), 3)
         self.assertTrue(all("только JSON" in prompt for prompt in prompts))
         self.assertTrue(all("dark_theme" in prompt for prompt in prompts))
+        english_prompt = build_system_prompt(
+            "balanced",
+            [{"id": "dark_theme"}],
+            "en",
+        )
+        self.assertIn("Return only JSON", english_prompt)
+        self.assertIn("briefly in English", english_prompt)
+
+    def test_recommendation_rejects_an_unsupported_language(self):
+        with patch.object(ollama, "list_models") as list_models:
+            with self.assertRaisesRegex(ValueError, "ru.*en"):
+                ollama.recommend_settings(
+                    "Change the theme",
+                    "light",
+                    [],
+                    "fr",
+                )
+
+        list_models.assert_not_called()
 
     def test_recommendation_uses_selected_installed_model_and_json_schema(self):
         model_response = {
@@ -34,24 +56,26 @@ class OllamaTests(unittest.TestCase):
                 })
             }
         }
-        with patch.object(ollama, "list_models", return_value=["qwen2.5:7b"]), \
+        with patch.object(ollama, "list_models", return_value=["qwen3:1.7b"]), \
                 patch.object(ollama, "_request_json", return_value=model_response) as request:
             result = ollama.recommend_settings(
                 "Сделай темнее",
                 "balanced",
                 [{"id": "dark_theme"}],
+                "en",
             )
 
         payload = request.call_args.args[1]
-        self.assertEqual(payload["model"], "qwen2.5:7b")
+        self.assertEqual(payload["model"], "qwen3:1.7b")
         self.assertEqual(payload["format"], ollama.RESPONSE_FORMAT)
         self.assertFalse(payload["stream"])
+        self.assertIn("briefly in English", payload["messages"][0]["content"])
         self.assertEqual(result["tweak_ids"], ["dark_theme"])
 
     def test_uninstalled_model_is_not_called(self):
-        with patch.object(ollama, "list_models", return_value=["qwen2.5:3b"]), \
+        with patch.object(ollama, "list_models", return_value=["qwen3:0.6b"]), \
                 patch.object(ollama, "_request_json") as request:
-            with self.assertRaisesRegex(ollama.OllamaError, "ollama pull qwen2.5:7b"):
+            with self.assertRaisesRegex(ollama.OllamaError, "ollama pull qwen3:1.7b"):
                 ollama.recommend_settings(
                     "Измени тему",
                     "balanced",
@@ -79,12 +103,12 @@ class OllamaTests(unittest.TestCase):
         opener = Mock()
         opener.open.return_value = response
         with patch.object(ollama, "build_opener", return_value=opener):
-            ollama._pull_model("qwen2.5:7b")
+            ollama._pull_model("qwen3:1.7b")
 
         status = ollama.get_model_download_status()
         self.assertEqual(status["phase"], "completed")
         self.assertEqual(status["percent"], 100)
-        self.assertEqual(status["model"], "qwen2.5:7b")
+        self.assertEqual(status["model"], "qwen3:1.7b")
 
     def test_model_download_requires_server_success_confirmation(self):
         response = Mock()
@@ -94,7 +118,7 @@ class OllamaTests(unittest.TestCase):
         opener = Mock()
         opener.open.return_value = response
         with patch.object(ollama, "build_opener", return_value=opener):
-            ollama._pull_model("qwen2.5:3b")
+            ollama._pull_model("qwen3:0.6b")
 
         status = ollama.get_model_download_status()
         self.assertEqual(status["phase"], "error")

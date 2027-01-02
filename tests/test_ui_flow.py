@@ -76,6 +76,21 @@ class WizardFlowTests(unittest.TestCase):
                 related_steps,
             )
 
+    def test_first_manual_setup_page_theme_description_has_english_translation(self):
+        html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+        description = (
+            "Выберите светлую или тёмную тему. Если оставить без выбора, "
+            "сохранится тема Windows по умолчанию."
+        )
+
+        self.assertIn(description, html)
+        self.assertIn(
+            f'"{description}": "Choose a light or dark theme. If you leave it '
+            "unselected, the default Windows theme will be kept.",
+            app_js,
+        )
+
     def test_section_intro_is_an_overlay_not_a_wizard_step(self):
         html = (UI_DIR / "index.html").read_text(encoding="utf-8")
         app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
@@ -163,12 +178,40 @@ class WizardFlowTests(unittest.TestCase):
         self.assertIn("ai-send-button", html)
         self.assertIn("recommend_ai_settings", app_js)
         self.assertIn("apply_ai_recommendation", app_js)
+        generate_start = app_js.index("async function generateAIRecommendation()")
+        generate_end = app_js.index("\nasync function applyAIRecommendation()", generate_start)
+        generate = app_js[generate_start:generate_end]
+        self.assertIn("await downloadAIModel(profile)", generate)
+        self.assertLess(
+            generate.index("await downloadAIModel(profile)"),
+            generate.index("recommend_ai_settings"),
+        )
+        self.assertIn("profile.id,\n      interfaceLanguage", generate)
+        self.assertIn("}, interfaceLanguage)", app_js)
+        self.assertIn("Модель скачается автоматически при отправке запроса.", app_js)
         apply_start = app_js.index("async function applyAIRecommendation()")
         apply_end = app_js.index("\nasync function updateRollbackButton()", apply_start)
         self.assertIn('showPage("summary")', app_js[apply_start:apply_end])
         self.assertIn("ai-spin", styles)
         self.assertIn(".ai-composer", styles)
         self.assertIn("prefers-reduced-motion: reduce", styles)
+
+    def test_language_toggle_refreshes_dynamic_labels_and_file_dialogs(self):
+        app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+        main_py = (UI_DIR.parent / "main.py").read_text(encoding="utf-8")
+
+        self.assertIn("updateAIProfileOptions();\n  updateAIControls();", app_js)
+        self.assertIn("choose_wallpaper(interfaceLanguage)", app_js)
+        self.assertIn("choose_cursor(interfaceLanguage)", app_js)
+        self.assertIn('"Images (*.bmp;*.jpg;*.jpeg;*.png)"', main_py)
+        self.assertIn('"Cursor files (*.cur;*.ani)"', main_py)
+        for untranslated_phrase in (
+            "Подготавливаем скачивание модели...",
+            "Изображение без HDR",
+            "Пример рабочего стола с Rainmeter и виджетом часов",
+            "В одной теме можно выбрать только один вариант",
+        ):
+            self.assertIn(f'"{untranslated_phrase}":', app_js)
 
     def test_page_navigation_targets_existing_adjacent_steps(self):
         parser = self.parser
